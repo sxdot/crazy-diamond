@@ -63,7 +63,7 @@ export component PButton inherits Rectangle {
     }
 }
 
-// tone: 0 = running (accent), 1 = done (success), 2 = failed (danger), 3 = idle (muted).
+// tone: 0 = running and 1 = done (both accent, as in the details window), 2 = failed (danger), 3 = idle (muted).
 export component PProgress inherits Rectangle {
     in property <float> value;
     in property <int> tone: 0;
@@ -76,7 +76,7 @@ export component PProgress inherits Rectangle {
         height: parent.height;
         width: parent.width * clamp(root.value, 0.0, 1.0);
         border-radius: 2px;
-        background: root.tone == 1 ? Theme.success : root.tone == 2 ? Theme.danger : root.tone == 3 ? Theme.text-3 : Theme.accent;
+        background: root.tone == 2 ? Theme.danger : root.tone == 3 ? Theme.text-3 : Theme.accent;
         animate width { duration: 250ms; }
     }
 }
