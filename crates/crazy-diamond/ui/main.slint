@@ -168,8 +168,11 @@ component QueuesPage inherits VerticalLayout {
         vertical-stretch: 1;
         ListView {
             for q in root.queues: Rectangle {
-                height: 52px;
+                height: 60px;
                 HorizontalLayout {
+                    alignment: stretch;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
                     padding-left: 14px;
                     padding-right: 10px;
                     spacing: 12px;
@@ -185,7 +188,8 @@ component QueuesPage inherits VerticalLayout {
                     }
                     Text { text: "At a time"; color: Theme.text-2; vertical-alignment: center; }
                     SpinBox {
-                        width: 90px;
+                        width: 100px;
+                        height: 36px;
                         minimum: 1;
                         maximum: 32;
                         value: q.max;
@@ -237,7 +241,7 @@ component SettingsPage inherits ScrollView {
                 }
                 HorizontalLayout {
                     spacing: 10px;
-                    Text { text: "Downloads at the same time"; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 1; }
+                    Text { text: "Downloads at the same time (0 = no limit)"; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 1; }
                     SpinBox { width: 110px; minimum: 1; maximum: 32; value <=> root.max-simultaneous; }
                 }
                 HorizontalLayout {

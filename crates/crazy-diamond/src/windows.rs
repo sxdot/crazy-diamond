@@ -311,18 +311,21 @@ fn refresh_details(w: &DetailsWindow, id: &str) {
         .collect();
     w.set_segments(ModelRc::from(Rc::new(VecModel::from(segments))));
 
-    let (graph, max) = speed_graph(&d.speed_history);
+    let (graph, max) = speed_graph(&d.speed_history, w.get_graph_aspect());
     w.set_graph(graph.into());
     w.set_graph_max(if max > 0 { format!("{}/s", rows::bytes(max)) } else { String::new() }.into());
 }
 
 /// SVG path of a speed history in a 100 x 100 box, and the highest speed in it.
-fn speed_graph(history: &[u64]) -> (String, u64) {
+/// `aspect` is the graph area's width / height: the path is drawn `100 * aspect` wide so it
+/// fills the area.
+fn speed_graph(history: &[u64], aspect: f32) -> (String, u64) {
+    let width = 100.0 * f64::from(aspect.max(0.1));
     let max = history.iter().copied().max().unwrap_or(0);
     if history.len() < 2 || max == 0 {
-        return ("M 0 100 L 100 100".into(), max);
+        return (format!("M 0 100 L {width:.2} 100"), max);
     }
-    let step = 100.0 / (history.len() - 1) as f64;
+    let step = width / (history.len() - 1) as f64;
     let mut path = String::new();
     for (i, v) in history.iter().enumerate() {
         let x = i as f64 * step;
@@ -529,8 +532,8 @@ mod tests {
 
     #[test]
     fn graph_path() {
-        assert_eq!(speed_graph(&[]).0, "M 0 100 L 100 100");
-        let (path, max) = speed_graph(&[0, 10]);
+        assert_eq!(speed_graph(&[], 1.0).0, "M 0 100 L 100.00 100");
+        let (path, max) = speed_graph(&[0, 10], 1.0);
         assert_eq!(max, 10);
         assert_eq!(path.trim(), "M 0.00 100.00 L 100.00 5.00");
     }

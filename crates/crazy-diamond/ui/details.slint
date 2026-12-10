@@ -37,6 +37,8 @@ export component DetailsWindow inherits Window {
     // SVG path of the speed graph in a 100 x 100 box, and the graph's top value.
     in property <string> graph;
     in property <string> graph-max;
+    // Width / height of the graph area, so the path can fill it (Path keeps its aspect ratio).
+    out property <float> graph-aspect: graph-path.width / max(graph-path.height, 1px);
     in property <bool> can-start;
     in property <bool> can-pause;
     in property <string> error;
@@ -93,14 +95,14 @@ export component DetailsWindow inherits Window {
         Card {
             vertical-stretch: 1;
             min-height: 120px;
-            Path {
+            graph-path := Path {
                 x: 8px;
                 y: 8px;
                 width: parent.width - 16px;
                 height: parent.height - 16px;
                 viewbox-x: 0;
                 viewbox-y: 0;
-                viewbox-width: 100;
+                viewbox-width: 100 * root.graph-aspect;
                 viewbox-height: 100;
                 commands: root.graph;
                 stroke: Theme.accent;
