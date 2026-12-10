@@ -17,6 +17,18 @@ Linux desktops.
 > graph), the video picker (yt-dlp qualities, playlists), queues, the main settings, browser
 > capture through the upstream extension, a tray icon and desktop notifications.
 
+## Screenshots
+
+![The download list with a download in progress](docs/crazy-diamond/downloads.png)
+
+| Download file dialog | Details window |
+|---|---|
+| ![Download file dialog with the file name and folder](docs/crazy-diamond/download-dialog.png) | ![Details window with connections bar and speed graph](docs/crazy-diamond/details.png) |
+
+| Queues | Settings |
+|---|---|
+| ![Queues page](docs/crazy-diamond/queues.png) | ![Settings page](docs/crazy-diamond/settings.png) |
+
 ## Layout
 
 | Crate | What it is |
