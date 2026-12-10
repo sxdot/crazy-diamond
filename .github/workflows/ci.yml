@@ -12,5 +12,5 @@ jobs:
       - run: cargo test -p prism-engine -p prism-core
       - uses: actions/upload-artifact@v4
         with:
-          name: prism-native-linux-x86_64
-          path: target/release/prism-native
+          name: crazy-diamond-linux-x86_64
+          path: target/release/crazy-diamond

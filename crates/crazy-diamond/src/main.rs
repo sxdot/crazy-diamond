@@ -1,4 +1,4 @@
-//! Prism Native: a Slint front end over `prism-core`. No JavaScript, no web view.
+//! Crazy Diamond: a Slint front end over `prism-core`. No JavaScript, no web view.
 
 use std::rc::Rc;
 

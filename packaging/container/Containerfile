@@ -1,5 +1,5 @@
-# Build image for Prism Native (Linux only).
-# podman build -t prism-native-build -f packaging/container/Containerfile .
+# Build image for Crazy Diamond (Linux only).
+# podman build -t crazy-diamond-build -f packaging/container/Containerfile .
 FROM docker.io/library/rust:1-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ccache clang pkg-config cmake \

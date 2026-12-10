@@ -7,7 +7,7 @@ members = [
   "crates/prism-testserver",
   "crates/prism-video",
   "crates/prism-torrent",
-  "crates/prism-slint",
+  "crates/crazy-diamond",
 ]
 
 [workspace.package]

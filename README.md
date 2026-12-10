@@ -1,8 +1,8 @@
-# Prism Native
+# Crazy Diamond
 
 **A native Linux fork of [Prism Download Manager](https://github.com/FortoGraphy/prism-download-manager), with no JavaScript or React.**
 
-Upstream Prism has a fast Rust download engine behind a Tauri + React web view. Prism Native keeps all
+Upstream Prism has a fast Rust download engine behind a Tauri + React web view. Crazy Diamond keeps all
 of that Rust (engine, core, video, torrent, browser bridge) and replaces the web front end with a native
 [Slint](https://slint.dev) UI using its Qt backend, so it looks and feels at home on KDE Plasma and other
 Linux desktops.
@@ -12,14 +12,14 @@ Linux desktops.
 - **Same engine as upstream:** multi-connection segmented downloads with work stealing, crash-safe resume,
   queues and scheduler, categories, site grabber, yt-dlp/ffmpeg video, torrents (librqbit), HLS/DASH, FTP.
 
-> Status: early. `crates/prism-slint` currently opens a main window listing your downloads with
+> Status: early. `crates/crazy-diamond` currently opens a main window listing your downloads with
 > pause/resume all. The rest of the UI is being rebuilt.
 
 ## Layout
 
 | Crate | What it is |
 |---|---|
-| `crates/prism-slint` | The native Slint front end (binary `prism-native`) |
+| `crates/crazy-diamond` | The native Slint front end (binary `crazy-diamond`) |
 | `crates/prism-engine` | Segmented download engine (from upstream) |
 | `crates/prism-core` | Application core: database, queues, scheduler, grabber, IPC (from upstream) |
 | `crates/prism-video` | yt-dlp / ffmpeg video downloads and media tools (from upstream) |
@@ -32,8 +32,8 @@ Linux desktops.
 Needs Rust 1.88+ and Qt 6 development packages (`qt6-base` on Arch, `qt6-base-dev` on Debian/Ubuntu).
 
 ```bash
-cargo build --release -p prism-slint
-./target/release/prism-native
+cargo build --release -p crazy-diamond
+./target/release/crazy-diamond
 ```
 
 Or in a container, using `packaging/container/Containerfile`.
@@ -46,5 +46,5 @@ requests.
 
 ## Credits and license
 
-Prism Native is a fork of Prism Download Manager by Jan Sechovec and the Prism contributors, MIT licensed
+Crazy Diamond is a fork of Prism Download Manager by Jan Sechovec and the Prism contributors, MIT licensed
 (see [LICENSE](LICENSE)). The Rust crates are synced from upstream regularly.
