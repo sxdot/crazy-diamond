@@ -18,3 +18,18 @@ jobs:
             target/release/prism-native-host
             packaging/linux/crazy-diamond.desktop
             packaging/linux/crazy-diamond.svg
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p crazy-diamond -p prism-native-host
+      - run: cargo test -p crazy-diamond
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crazy-diamond-windows-x86_64
+          path: |
+            target/release/crazy-diamond.exe
+            target/release/prism-native-host.exe

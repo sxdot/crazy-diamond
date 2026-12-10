@@ -10,11 +10,13 @@ use prism_native_host::registration::{self, Browser, Locations, RegisterOptions}
 use crate::app::app;
 
 /// `prism-native-host`, shipped next to our binary.
+const HOST: &str = if cfg!(windows) { "prism-native-host.exe" } else { "prism-native-host" };
+
 fn host_path() -> PathBuf {
     std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|d| d.join("prism-native-host")))
-        .unwrap_or_else(|| PathBuf::from("prism-native-host"))
+        .and_then(|exe| exe.parent().map(|d| d.join(HOST)))
+        .unwrap_or_else(|| PathBuf::from(HOST))
 }
 
 /// Write `<data dir>/app-path`, so the native host launches Crazy Diamond (not upstream's

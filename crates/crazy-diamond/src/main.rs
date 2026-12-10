@@ -1,5 +1,8 @@
-//! Crazy Diamond: a native Linux download manager. A Slint front end over Prism's `prism-core`;
-//! no JavaScript, no web view.
+//! Crazy Diamond: a native download manager for Linux and Windows. A Slint front end over
+//! Prism's `prism-core`; no JavaScript, no web view.
+
+// Release builds on Windows open no console window.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 mod browser;

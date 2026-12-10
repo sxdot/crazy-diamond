@@ -86,10 +86,11 @@ pub fn pick_folder(start: String, done: impl FnOnce(String) + Send + 'static) {
     });
 }
 
-/// Open a folder in the file manager.
+/// Open a folder in the file manager (Explorer on Windows).
 pub fn open_folder(path: &std::path::Path) {
-    if let Err(e) = std::process::Command::new("xdg-open").arg(path).spawn() {
-        tracing::warn!("xdg-open {}: {e}", path.display());
+    let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
+    if let Err(e) = std::process::Command::new(opener).arg(path).spawn() {
+        tracing::warn!("{opener} {}: {e}", path.display());
     }
 }
 
