@@ -16,3 +16,5 @@ jobs:
           path: |
             target/release/crazy-diamond
             target/release/prism-native-host
+            packaging/linux/crazy-diamond.desktop
+            packaging/linux/crazy-diamond.svg

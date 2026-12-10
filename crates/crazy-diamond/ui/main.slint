@@ -290,6 +290,7 @@ component SettingsPage inherits ScrollView {
 
 export component MainWindow inherits Window {
     title: "Crazy Diamond";
+    icon: @image-url("icon.svg");
     preferred-width: 1100px;
     preferred-height: 680px;
     background: Theme.canvas;
@@ -341,11 +342,10 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     padding-bottom: 14px;
                     spacing: 8px;
-                    Rectangle {
-                        width: 22px;
-                        height: 22px;
-                        border-radius: 6px;
-                        background: @linear-gradient(135deg, Theme.accent-solid 0%, Theme.accent-2 100%);
+                    Image {
+                        source: @image-url("icon.svg");
+                        width: 26px;
+                        height: 26px;
                     }
                     Text { text: "Crazy Diamond"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; vertical-alignment: center; }
                 }

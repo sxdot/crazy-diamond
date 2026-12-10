@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Crazy Diamond
+GenericName=Download Manager
+Comment=Native Linux download manager (a fork of Prism)
+Exec=crazy-diamond %U
+Icon=crazy-diamond
+StartupWMClass=crazy-diamond
+Categories=Network;FileTransfer;
+MimeType=x-scheme-handler/magnet;
+Terminal=false
