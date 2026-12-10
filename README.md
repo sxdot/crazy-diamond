@@ -7,7 +7,7 @@ of that Rust (engine, core, video, torrent, browser bridge) and replaces the web
 [Slint](https://slint.dev) UI using its Qt backend, so it looks and feels at home on KDE Plasma and other
 Linux desktops.
 
-- **Linux only.** No Windows or macOS builds are planned.
+- **Linux only.** No Windows or macOS builds are planned (We do not support proprietary operating systems).
 - **No JavaScript, TypeScript, React, Node or web view** anywhere in this repository.
 - **Same engine as upstream:** multi-connection segmented downloads with work stealing, crash-safe resume,
   queues and scheduler, categories, site grabber, yt-dlp/ffmpeg video, torrents (librqbit), HLS/DASH, FTP.
