@@ -1,36 +1,63 @@
-import { Button, ListView, ProgressIndicator, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { Button, LineEdit, ListView, ProgressIndicator, VerticalBox, HorizontalBox } from "std-widgets.slint";
 
 export struct Row {
     id: string,
     name: string,
     status: string,
     progress: float,
+    size: string,
+    speed: string,
+    eta: string,
+    can-start: bool,
+    can-pause: bool,
 }
 
 export component MainWindow inherits Window {
     title: "Crazy Diamond";
-    preferred-width: 900px;
-    preferred-height: 560px;
+    preferred-width: 1000px;
+    preferred-height: 600px;
 
     in property <[Row]> rows;
     in property <string> version;
+    in-out property <string> message;
+    callback add-url(string);
+    callback start(string);
+    callback pause(string);
+    callback remove(string);
     callback pause-all();
     callback resume-all();
 
     VerticalBox {
         HorizontalBox {
-            alignment: start;
+            url := LineEdit {
+                placeholder-text: "Paste a download link";
+                accepted(text) => { root.add-url(text); self.text = ""; }
+            }
+            Button {
+                text: "Add";
+                enabled: url.text != "";
+                clicked => { root.add-url(url.text); url.text = ""; }
+            }
             Button { text: "Resume all"; clicked => { root.resume-all(); } }
             Button { text: "Pause all"; clicked => { root.pause-all(); } }
         }
         ListView {
             for row in root.rows: HorizontalBox {
-                height: 36px;
-                Text { text: row.name; width: 45%; vertical-alignment: center; overflow: elide; }
-                Text { text: row.status; width: 15%; vertical-alignment: center; }
+                height: 40px;
+                Text { text: row.name; width: 30%; vertical-alignment: center; overflow: elide; }
+                Text { text: row.size; width: 9%; vertical-alignment: center; }
+                Text { text: row.status; width: 10%; vertical-alignment: center; overflow: elide; }
                 ProgressIndicator { progress: row.progress; }
+                Text { text: row.speed; width: 9%; vertical-alignment: center; horizontal-alignment: right; }
+                Text { text: row.eta; width: 6%; vertical-alignment: center; horizontal-alignment: right; }
+                if row.can-start: Button { text: "Start"; clicked => { root.start(row.id); } }
+                if row.can-pause: Button { text: "Pause"; clicked => { root.pause(row.id); } }
+                Button { text: "Remove"; clicked => { root.remove(row.id); } }
             }
         }
-        Text { text: "Crazy Diamond " + root.version + " · " + root.rows.length + " downloads"; }
+        HorizontalBox {
+            Text { text: "Crazy Diamond " + root.version + " · " + root.rows.length + " downloads"; }
+            Text { text: root.message; horizontal-alignment: right; overflow: elide; }
+        }
     }
 }

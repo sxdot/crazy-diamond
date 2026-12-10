@@ -9,7 +9,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --workspace --release
-      - run: cargo test -p prism-engine -p prism-core
+      - run: cargo test -p prism-engine -p prism-core -p crazy-diamond
       - uses: actions/upload-artifact@v4
         with:
           name: crazy-diamond-linux-x86_64
