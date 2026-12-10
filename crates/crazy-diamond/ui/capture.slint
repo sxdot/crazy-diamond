@@ -5,6 +5,7 @@ import { Theme, PButton, Caption } from "theme.slint";
 export component CaptureWindow inherits Window {
     title: "Download file · Crazy Diamond";
     preferred-width: 560px;
+    max-height: 420px;
     background: Theme.base;
     default-font-size: 13px;
 
@@ -28,11 +29,12 @@ export component CaptureWindow inherits Window {
     VerticalLayout {
         padding: 20px;
         spacing: 10px;
+        alignment: start;
         Text { text: "Download file"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; }
         Text { text: root.url; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
 
         Caption { text: "FILE NAME"; }
-        LineEdit { text <=> root.file-name; }
+        LineEdit { text <=> root.file-name; vertical-stretch: 0; }
 
         Caption { text: "SAVE TO"; }
         HorizontalLayout {
@@ -63,6 +65,8 @@ export component CaptureWindow inherits Window {
         }
         if root.info != "": Text { text: root.info; color: Theme.danger; wrap: word-wrap; font-size: Theme.text-sm; }
 
+        // Soaks up extra height so the fields stay packed and the buttons sit at the bottom.
+        Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
             alignment: end;
             spacing: 8px;
