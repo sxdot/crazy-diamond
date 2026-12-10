@@ -1,0 +1,23 @@
+[package]
+name = "prism-slint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Native Linux front end for Prism, built with Slint (no JavaScript, no web view)"
+
+[[bin]]
+name = "prism-native"
+path = "src/main.rs"
+
+[dependencies]
+prism-core = { workspace = true }
+slint = { version = "1.14", default-features = false, features = ["std", "compat-1-2", "backend-qt", "backend-winit", "renderer-femtovg", "accessibility"] }
+tokio = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[build-dependencies]
+slint-build = "1.14"

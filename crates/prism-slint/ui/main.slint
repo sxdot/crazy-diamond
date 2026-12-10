@@ -1,0 +1,36 @@
+import { Button, ListView, ProgressIndicator, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export struct Row {
+    id: string,
+    name: string,
+    status: string,
+    progress: float,
+}
+
+export component MainWindow inherits Window {
+    title: "Prism";
+    preferred-width: 900px;
+    preferred-height: 560px;
+
+    in property <[Row]> rows;
+    in property <string> version;
+    callback pause-all();
+    callback resume-all();
+
+    VerticalBox {
+        HorizontalBox {
+            alignment: start;
+            Button { text: "Resume all"; clicked => { root.resume-all(); } }
+            Button { text: "Pause all"; clicked => { root.pause-all(); } }
+        }
+        ListView {
+            for row in root.rows: HorizontalBox {
+                height: 36px;
+                Text { text: row.name; width: 45%; vertical-alignment: center; overflow: elide; }
+                Text { text: row.status; width: 15%; vertical-alignment: center; }
+                ProgressIndicator { progress: row.progress; }
+            }
+        }
+        Text { text: "Prism Native " + root.version + " · " + root.rows.length + " downloads"; }
+    }
+}

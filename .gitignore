@@ -1,18 +1,19 @@
-/target
-**/node_modules
-**/dist
+
+/app/src-tauri/binaries
 /app/src-tauri/gen
 /app/src-tauri/target
+**/dist
+/dist-release
+!docs/research/**/*.log
+.DS_Store
 /extension/build
+*.log
+/marketing/video/*.mp4
+**/node_modules
 /packaging/out
 *.prismpart
-.DS_Store
+# Rendered films ship as release assets (too large for git)
+/target
+target/
 Thumbs.db
 /.vite
-*.log
-!docs/research/**/*.log
-/dist-release
-/app/src-tauri/binaries
-
-# Rendered films ship as release assets (too large for git)
-/marketing/video/*.mp4

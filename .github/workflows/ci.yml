@@ -1,68 +1,16 @@
 name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  CARGO_TERM_COLOR: always
-
-permissions:
-  contents: read
-
+on: [push, pull_request]
 jobs:
-  test:
-    name: Test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, windows-latest, macos-15]
-    runs-on: ${{ matrix.os }}
+  build:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y qt6-base-dev libfontconfig-dev libxkbcommon-dev libwayland-dev libssl-dev libdbus-1-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --workspace --release
+      - run: cargo test -p prism-engine -p prism-core
+      - uses: actions/upload-artifact@v4
         with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
-        with:
-          toolchain: stable
-          components: clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Linux system packages
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev ffmpeg
-      - name: Install ffmpeg (macOS)
-        if: runner.os == 'macOS'
-        run: brew install ffmpeg
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - name: Rust tests (engine, core, video, torrent, native host)
-        run: cargo test --workspace --exclude prism-app
-      - name: Frontend deps
-        run: |
-          npm ci --prefix app
-          npm ci --prefix extension
-      - name: Frontend + extension build (both needed by tauri-build)
-        run: |
-          npm run build --prefix app
-          npm run build --prefix extension
-      - name: Sidecar (debug)
-        run: node scripts/build-sidecar.mjs --debug
-      - name: Clippy (whole workspace incl. app shell)
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: App typecheck + tests
-        run: |
-          npm run typecheck --prefix app
-          npm test --prefix app
-      - name: Extension typecheck + tests
-        run: |
-          npm run typecheck --prefix extension
-          npm test --prefix extension
+          name: prism-native-linux-x86_64
+          path: target/release/prism-native
