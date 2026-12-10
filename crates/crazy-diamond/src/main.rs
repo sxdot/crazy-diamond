@@ -36,15 +36,15 @@ fn main() -> Result<()> {
 
     let main = MainWindow::new()?;
     main.set_version(SharedString::from(boot.version.as_str()));
-    let app = App::install(core.clone(), rt.handle().clone(), main);
-    app.list.reset(&boot.items);
-    app.main.set_rows(ModelRc::from(app.list.model()));
-    app.main.set_queues(ModelRc::from(app.queues.clone()));
+    let state = App::install(core.clone(), rt.handle().clone(), main);
+    state.list.reset(&boot.items);
+    state.main.set_rows(ModelRc::from(state.list.model()));
+    state.main.set_queues(ModelRc::from(state.queues.clone()));
     pages::load_queues(&boot.queues);
     pages::load_settings(&boot.settings);
     browser::refresh_status();
-    pages::wire(&app.main);
-    windows::wire_main(&app.main);
+    pages::wire(&state.main);
+    windows::wire_main(&state.main);
 
     // Browser requests that arrived before the window existed.
     for c in boot.captures {
@@ -81,7 +81,7 @@ fn main() -> Result<()> {
 
     tray::spawn();
     if !background {
-        app.main.show()?;
+        state.main.show()?;
     }
     slint::run_event_loop_until_quit()?;
 

@@ -29,7 +29,7 @@ export struct QueueRow {
 }
 
 component DownloadRow inherits Rectangle {
-    in property <Row> row;
+    in property <Row> item;
     callback start();
     callback pause();
     callback remove();
@@ -51,27 +51,27 @@ component DownloadRow inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 Text {
-                    text: root.row.name;
+                    text: root.item.name;
                     color: Theme.text;
                     font-size: Theme.text-base;
                     font-weight: 500;
                     overflow: elide;
                     horizontal-stretch: 1;
                 }
-                Text { text: root.row.speed; color: Theme.accent; font-size: Theme.text-sm; }
+                Text { text: root.item.speed; color: Theme.accent; font-size: Theme.text-sm; }
             }
-            PProgress { value: root.row.progress; tone: root.row.tone; }
+            PProgress { value: root.item.progress; tone: root.item.tone; }
             HorizontalLayout {
                 spacing: 8px;
                 Text {
-                    text: root.row.status;
+                    text: root.item.status;
                     font-size: Theme.text-sm;
                     overflow: elide;
                     horizontal-stretch: 1;
-                    color: root.row.tone == 2 ? Theme.danger : root.row.tone == 1 ? Theme.success : Theme.text-2;
+                    color: root.item.tone == 2 ? Theme.danger : root.item.tone == 1 ? Theme.success : Theme.text-2;
                 }
-                Text { text: root.row.size; color: Theme.text-3; font-size: Theme.text-sm; }
-                Text { text: root.row.eta; color: Theme.text-3; font-size: Theme.text-sm; }
+                Text { text: root.item.size; color: Theme.text-3; font-size: Theme.text-sm; }
+                Text { text: root.item.eta; color: Theme.text-3; font-size: Theme.text-sm; }
             }
         }
         HorizontalLayout {
@@ -79,8 +79,8 @@ component DownloadRow inherits Rectangle {
             spacing: 6px;
             padding-top: 14px;
             padding-bottom: 14px;
-            if root.row.can-start: PButton { text: "Start"; clicked => { root.start(); } }
-            if root.row.can-pause: PButton { text: "Pause"; clicked => { root.pause(); } }
+            if root.item.can-start: PButton { text: "Start"; clicked => { root.start(); } }
+            if root.item.can-pause: PButton { text: "Pause"; clicked => { root.pause(); } }
             PButton { text: "Details"; clicked => { root.details(); } }
             PButton { text: "Remove"; danger: true; clicked => { root.remove(); } }
         }
@@ -129,7 +129,7 @@ component DownloadsPage inherits VerticalLayout {
         }
         ListView {
             for row in root.rows: DownloadRow {
-                row: row;
+                item: row;
                 start => { root.start(row.id); }
                 pause => { root.pause(row.id); }
                 remove => { root.remove(row.id); }

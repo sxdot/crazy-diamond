@@ -47,7 +47,7 @@ export component CaptureWindow inherits Window {
             HorizontalLayout {
                 spacing: 8px;
                 LineEdit { placeholder-text: "User name"; text <=> root.username; }
-                LineEdit { placeholder-text: "Password"; input-type: password; text <=> root.password; }
+                LineEdit { placeholder-text: "Password"; input-type: InputType.password; text <=> root.password; }
                 PButton { text: "Try again"; clicked => { root.retry-auth(); } }
             }
         }

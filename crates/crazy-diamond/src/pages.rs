@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use prism_core::model::{Queue, Status};
 use prism_core::settings::Settings;
 use serde_json::json;
+use slint::ComponentHandle;
 
 use crate::app::{app, pick_folder};
 use crate::{MainWindow, QueueRow};
@@ -24,7 +25,8 @@ pub fn wire(main: &MainWindow) {
         }
     });
     main.on_set_queue_max(|id, n| {
-        let core = &app().core;
+        let a = app();
+        let core = &a.core;
         let Some(mut q) = core.queues().into_iter().find(|q| q.id == id.as_str()) else { return };
         q.max_concurrent = n.clamp(1, 32) as u32;
         if let Err(e) = core.upsert_queue(q) {
