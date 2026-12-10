@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 rust-version.workspace = true
-description = "Crazy Diamond: native Linux download manager based on Prism, built with Slint (no JavaScript, no web view)"
+description = "Crazy Diamond: native Linux download manager based on Prism (Slint, no JavaScript)"
 
 [[bin]]
 name = "crazy-diamond"
@@ -13,11 +13,16 @@ path = "src/main.rs"
 
 [dependencies]
 prism-core = { workspace = true }
+prism-native-host = { path = "../prism-native-host", default-features = false }
 slint = { version = "1.14", default-features = false, features = ["std", "compat-1-2", "backend-qt", "backend-winit", "renderer-femtovg", "accessibility"] }
 tokio = { workspace = true }
 anyhow = { workspace = true }
+serde_json = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+ksni = "0.2"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+notify-rust = "4"
 
 [build-dependencies]
 slint-build = "1.14"

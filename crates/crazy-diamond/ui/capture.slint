@@ -1,0 +1,75 @@
+import { LineEdit } from "std-widgets.slint";
+import { Theme, PButton, Caption } from "theme.slint";
+
+// "Download file" dialog: opened for links added here and links the browser sends.
+export component CaptureWindow inherits Window {
+    title: "Download file · Crazy Diamond";
+    preferred-width: 560px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <string> url;
+    in property <string> size-text;
+    in property <string> info;
+    in property <bool> probing;
+    in property <bool> needs-auth;
+    in property <bool> exists;
+    in-out property <string> file-name;
+    in-out property <string> folder;
+    in-out property <string> username;
+    in-out property <string> password;
+
+    callback start();
+    callback later();
+    callback cancel();
+    callback browse();
+    callback retry-auth();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Text { text: "Download file"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; }
+        Text { text: root.url; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
+
+        Caption { text: "FILE NAME"; }
+        LineEdit { text <=> root.file-name; }
+
+        Caption { text: "SAVE TO"; }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { text <=> root.folder; }
+            PButton { text: "Browse…"; clicked => { root.browse(); } }
+        }
+
+        if root.needs-auth: VerticalLayout {
+            spacing: 8px;
+            Caption { text: "THE SERVER ASKS FOR A LOGIN"; }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit { placeholder-text: "User name"; text <=> root.username; }
+                LineEdit { placeholder-text: "Password"; input-type: password; text <=> root.password; }
+                PButton { text: "Try again"; clicked => { root.retry-auth(); } }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.probing ? "Checking the link…" : root.size-text;
+                color: Theme.text-2;
+                horizontal-stretch: 1;
+            }
+            if root.exists: Text { text: "A file with this name is already there; a new name will be used."; color: Theme.warning; font-size: Theme.text-sm; }
+        }
+        if root.info != "": Text { text: root.info; color: Theme.danger; wrap: word-wrap; font-size: Theme.text-sm; }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            padding-top: 6px;
+            PButton { text: "Cancel"; clicked => { root.cancel(); } }
+            PButton { text: "Download later"; clicked => { root.later(); } }
+            PButton { text: "Start download"; primary: true; clicked => { root.start(); } }
+        }
+    }
+}

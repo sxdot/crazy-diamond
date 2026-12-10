@@ -13,11 +13,17 @@ pub struct List {
     model: Rc<VecModel<Row>>,
     /// id -> row index.
     index: RefCell<HashMap<String, usize>>,
+    /// id -> last reported speed, for the total in the sidebar.
+    speeds: RefCell<HashMap<String, u64>>,
 }
 
 impl List {
     pub fn new(model: Rc<VecModel<Row>>) -> Self {
-        Self { model, index: RefCell::new(HashMap::new()) }
+        Self { model, index: RefCell::new(HashMap::new()), speeds: RefCell::new(HashMap::new()) }
+    }
+
+    pub fn model(&self) -> Rc<VecModel<Row>> {
+        self.model.clone()
     }
 
     pub fn reset(&self, items: &[DownloadItem]) {
@@ -27,6 +33,9 @@ impl List {
     }
 
     pub fn upsert(&self, item: &DownloadItem) {
+        if !matches!(item.status, Status::Downloading | Status::Connecting | Status::Retrying) {
+            self.speeds.borrow_mut().remove(&item.id);
+        }
         if item.trashed {
             return self.remove(&item.id);
         }
@@ -41,6 +50,7 @@ impl List {
     }
 
     pub fn remove(&self, id: &str) {
+        self.speeds.borrow_mut().remove(id);
         let at = self.index.borrow().get(id).copied();
         if let Some(i) = at {
             self.model.remove(i);
@@ -48,7 +58,17 @@ impl List {
         }
     }
 
+    /// Sum of the speeds of running downloads.
+    pub fn total_speed(&self) -> u64 {
+        self.speeds.borrow().values().sum()
+    }
+
     pub fn progress(&self, p: &Progress) {
+        if p.speed > 0 {
+            self.speeds.borrow_mut().insert(p.id.clone(), p.speed);
+        } else {
+            self.speeds.borrow_mut().remove(&p.id);
+        }
         let at = self.index.borrow().get(&p.id).copied();
         let Some(i) = at else { return };
         let Some(mut row) = self.model.row_data(i) else { return };
@@ -59,6 +79,7 @@ impl List {
         row.eta = p.eta_secs.map(eta).unwrap_or_default().into();
         row.status = p.detail.clone().unwrap_or_else(|| status_text(p.status).into()).into();
         (row.can_start, row.can_pause) = actions(p.status);
+        row.tone = tone(p.status);
         self.model.set_row_data(i, row);
     }
 
@@ -86,10 +107,20 @@ fn item_row(item: &DownloadItem) -> Row {
         eta: SharedString::new(),
         can_start,
         can_pause,
+        tone: tone(item.status),
     }
 }
 
-fn actions(s: Status) -> (bool, bool) {
+pub fn tone(s: Status) -> i32 {
+    match s {
+        Status::Completed => 1,
+        Status::Failed => 2,
+        Status::Idle | Status::Paused => 3,
+        _ => 0,
+    }
+}
+
+pub fn actions(s: Status) -> (bool, bool) {
     match s {
         Status::Idle | Status::Paused | Status::Failed => (true, false),
         Status::Queued | Status::Connecting | Status::Downloading | Status::Retrying => (false, true),
@@ -97,7 +128,7 @@ fn actions(s: Status) -> (bool, bool) {
     }
 }
 
-fn status_text(s: Status) -> &'static str {
+pub fn status_text(s: Status) -> &'static str {
     match s {
         Status::Idle => "Stopped",
         Status::Queued => "Queued",
@@ -111,14 +142,14 @@ fn status_text(s: Status) -> &'static str {
     }
 }
 
-fn fraction(done: u64, size: Option<u64>) -> f32 {
+pub fn fraction(done: u64, size: Option<u64>) -> f32 {
     match size {
         Some(s) if s > 0 => (done as f64 / s as f64).clamp(0.0, 1.0) as f32,
         _ => 0.0,
     }
 }
 
-fn size_text(done: u64, size: Option<u64>) -> String {
+pub fn size_text(done: u64, size: Option<u64>) -> String {
     match size {
         Some(s) if done >= s => bytes(s),
         Some(s) => format!("{} / {}", bytes(done), bytes(s)),
@@ -127,7 +158,7 @@ fn size_text(done: u64, size: Option<u64>) -> String {
     }
 }
 
-fn bytes(n: u64) -> String {
+pub fn bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut v = n as f64;
     let mut u = 0;
@@ -138,7 +169,7 @@ fn bytes(n: u64) -> String {
     if u == 0 { format!("{n} B") } else { format!("{v:.1} {}", UNITS[u]) }
 }
 
-fn eta(secs: u64) -> String {
+pub fn eta(secs: u64) -> String {
     match secs {
         s if s >= 3600 => format!("{}h {}m", s / 3600, s % 3600 / 60),
         s if s >= 60 => format!("{}m {}s", s / 60, s % 60),

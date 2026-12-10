@@ -13,4 +13,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: crazy-diamond-linux-x86_64
-          path: target/release/crazy-diamond
+          path: |
+            target/release/crazy-diamond
+            target/release/prism-native-host

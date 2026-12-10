@@ -1,0 +1,120 @@
+// Prism's dark design tokens (app/src/design/tokens.css upstream), as a Slint global.
+
+export global Theme {
+    out property <color> canvas: #07080b;
+    out property <color> sunken: #090a0e;
+    out property <color> base: #0d0e13;
+    out property <color> raised: #14151c;
+    out property <color> overlay: #1a1b23;
+    out property <color> hover: #ffffff0d;
+    out property <color> text: #eceef4;
+    out property <color> text-2: #a3a7b5;
+    out property <color> text-3: #888da1;
+    out property <color> text-disabled: #555a68;
+    out property <color> border: #ffffff1a;
+    out property <color> border-subtle: #ffffff0f;
+    out property <color> accent: #8e8cff;
+    out property <color> accent-solid: #6461f2;
+    out property <color> accent-hover: #6f6cf8;
+    out property <color> accent-2: #5fb4ff;
+    out property <color> success: #3dd68c;
+    out property <color> warning: #f5b544;
+    out property <color> danger: #ff6b6b;
+    out property <length> radius-sm: 6px;
+    out property <length> radius-md: 8px;
+    out property <length> radius-lg: 12px;
+    out property <length> text-xs: 11px;
+    out property <length> text-sm: 12px;
+    out property <length> text-base: 13px;
+    out property <length> text-lg: 16px;
+    out property <length> text-xl: 20px;
+}
+
+export component PButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> active: true;
+    callback clicked();
+
+    min-width: label.preferred-width + 24px;
+    height: 30px;
+    border-radius: Theme.radius-md;
+    border-width: root.primary ? 0px : 1px;
+    border-color: Theme.border;
+    background: !root.active ? Theme.raised
+        : root.primary ? (touch.has-hover ? Theme.accent-hover : Theme.accent-solid)
+        : (touch.has-hover ? Theme.overlay : Theme.raised);
+    animate background { duration: 120ms; }
+
+    label := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-size: Theme.text-base;
+        color: !root.active ? Theme.text-disabled : root.danger ? Theme.danger : root.primary ? #ffffff : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.active;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// tone: 0 = running (accent), 1 = done (success), 2 = failed (danger), 3 = idle (muted).
+export component PProgress inherits Rectangle {
+    in property <float> value;
+    in property <int> tone: 0;
+    height: 4px;
+    border-radius: 2px;
+    background: Theme.sunken;
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: parent.height;
+        width: parent.width * clamp(root.value, 0.0, 1.0);
+        border-radius: 2px;
+        background: root.tone == 1 ? Theme.success : root.tone == 2 ? Theme.danger : root.tone == 3 ? Theme.text-3 : Theme.accent;
+        animate width { duration: 250ms; }
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.raised;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+}
+
+export component Caption inherits Text {
+    color: Theme.text-3;
+    font-size: Theme.text-xs;
+    font-weight: 600;
+}
+
+export component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    height: 34px;
+    border-radius: Theme.radius-md;
+    background: root.selected ? Theme.overlay : touch.has-hover ? Theme.hover : transparent;
+    Rectangle {
+        x: 0;
+        width: 3px;
+        height: 16px;
+        border-radius: 2px;
+        background: root.selected ? Theme.accent : transparent;
+    }
+    Text {
+        x: 14px;
+        height: parent.height;
+        text: root.text;
+        color: root.selected ? Theme.text : Theme.text-2;
+        font-size: Theme.text-base;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}

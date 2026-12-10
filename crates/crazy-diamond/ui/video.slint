@@ -1,0 +1,80 @@
+import { LineEdit, ListView, Spinner } from "std-widgets.slint";
+import { Theme, PButton, Card, Caption } from "theme.slint";
+
+export struct VideoChoice {
+    id: string,
+    label: string,
+    sub: string,
+}
+
+export component VideoWindow inherits Window {
+    title: "Download video · Crazy Diamond";
+    preferred-width: 560px;
+    preferred-height: 540px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <string> page-url;
+    in property <string> video-title;
+    in property <string> info;
+    in property <bool> loading;
+    in property <[VideoChoice]> choices;
+    in-out property <int> selected: -1;
+    in-out property <string> file-name;
+    in-out property <string> folder;
+
+    callback download();
+    callback cancel();
+    callback browse();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Text { text: root.video-title != "" ? root.video-title : "Download video"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; overflow: elide; }
+        Text { text: root.page-url; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
+
+        Caption { text: "QUALITY"; }
+        Card {
+            vertical-stretch: 1;
+            if root.loading: HorizontalLayout {
+                alignment: center;
+                spacing: 10px;
+                Spinner { indeterminate: true; width: 24px; height: 24px; }
+                Text { text: "Looking up the formats…"; color: Theme.text-2; vertical-alignment: center; }
+            }
+            ListView {
+                for c[i] in root.choices: Rectangle {
+                    height: 44px;
+                    border-radius: Theme.radius-md;
+                    background: root.selected == i ? Theme.overlay : touch.has-hover ? Theme.hover : transparent;
+                    border-width: root.selected == i ? 1px : 0px;
+                    border-color: Theme.accent;
+                    touch := TouchArea { clicked => { root.selected = i; } }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text { text: c.label; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        Text { text: c.sub; color: Theme.text-3; vertical-alignment: center; font-size: Theme.text-sm; }
+                    }
+                }
+            }
+        }
+        if root.info != "": Text { text: root.info; color: Theme.danger; wrap: word-wrap; font-size: Theme.text-sm; }
+
+        Caption { text: "FILE NAME"; }
+        LineEdit { text <=> root.file-name; placeholder-text: "Name from the video's title"; }
+        Caption { text: "SAVE TO"; }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { text <=> root.folder; placeholder-text: "Default video folder"; }
+            PButton { text: "Browse…"; clicked => { root.browse(); } }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            PButton { text: "Cancel"; clicked => { root.cancel(); } }
+            PButton { text: "Download"; primary: true; active: root.selected >= 0; clicked => { root.download(); } }
+        }
+    }
+}

@@ -1,10 +1,17 @@
-import { Button, LineEdit, ListView, ProgressIndicator, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { LineEdit, ListView, SpinBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { Theme, PButton, PProgress, Card, Caption, NavItem } from "theme.slint";
+import { CaptureWindow } from "capture.slint";
+import { DetailsWindow, Segment } from "details.slint";
+import { VideoWindow, VideoChoice } from "video.slint";
+
+export { Theme, CaptureWindow, DetailsWindow, Segment, VideoWindow, VideoChoice }
 
 export struct Row {
     id: string,
     name: string,
     status: string,
     progress: float,
+    tone: int,
     size: string,
     speed: string,
     eta: string,
@@ -12,52 +19,380 @@ export struct Row {
     can-pause: bool,
 }
 
-export component MainWindow inherits Window {
-    title: "Crazy Diamond";
-    preferred-width: 1000px;
-    preferred-height: 600px;
+export struct QueueRow {
+    id: string,
+    name: string,
+    max: int,
+    running: bool,
+    builtin: bool,
+    count: int,
+}
 
+component DownloadRow inherits Rectangle {
+    in property <Row> row;
+    callback start();
+    callback pause();
+    callback remove();
+    callback details();
+
+    height: 58px;
+    border-radius: Theme.radius-md;
+    background: touch.has-hover ? Theme.hover : transparent;
+
+    touch := TouchArea { double-clicked => { root.details(); } }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 5px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.row.name;
+                    color: Theme.text;
+                    font-size: Theme.text-base;
+                    font-weight: 500;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Text { text: root.row.speed; color: Theme.accent; font-size: Theme.text-sm; }
+            }
+            PProgress { value: root.row.progress; tone: root.row.tone; }
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.row.status;
+                    font-size: Theme.text-sm;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    color: root.row.tone == 2 ? Theme.danger : root.row.tone == 1 ? Theme.success : Theme.text-2;
+                }
+                Text { text: root.row.size; color: Theme.text-3; font-size: Theme.text-sm; }
+                Text { text: root.row.eta; color: Theme.text-3; font-size: Theme.text-sm; }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 6px;
+            padding-top: 14px;
+            padding-bottom: 14px;
+            if root.row.can-start: PButton { text: "Start"; clicked => { root.start(); } }
+            if root.row.can-pause: PButton { text: "Pause"; clicked => { root.pause(); } }
+            PButton { text: "Details"; clicked => { root.details(); } }
+            PButton { text: "Remove"; danger: true; clicked => { root.remove(); } }
+        }
+    }
+}
+
+component DownloadsPage inherits VerticalLayout {
     in property <[Row]> rows;
-    in property <string> version;
-    in-out property <string> message;
     callback add-url(string);
+    callback add-video(string);
     callback start(string);
     callback pause(string);
     callback remove(string);
+    callback details(string);
     callback pause-all();
     callback resume-all();
 
-    VerticalBox {
-        HorizontalBox {
-            url := LineEdit {
-                placeholder-text: "Paste a download link";
-                accepted(text) => { root.add-url(text); self.text = ""; }
-            }
-            Button {
-                text: "Add";
-                enabled: url.text != "";
-                clicked => { root.add-url(url.text); url.text = ""; }
-            }
-            Button { text: "Resume all"; clicked => { root.resume-all(); } }
-            Button { text: "Pause all"; clicked => { root.pause-all(); } }
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 8px;
+        url := LineEdit {
+            placeholder-text: "Paste a download link";
+            accepted(text) => { if (text != "") { root.add-url(text); self.text = ""; } }
+        }
+        PButton {
+            text: "Add";
+            primary: true;
+            active: url.text != "";
+            clicked => { root.add-url(url.text); url.text = ""; }
+        }
+        PButton {
+            text: "Video…";
+            active: url.text != "";
+            clicked => { root.add-video(url.text); url.text = ""; }
+        }
+        PButton { text: "Resume all"; clicked => { root.resume-all(); } }
+        PButton { text: "Pause all"; clicked => { root.pause-all(); } }
+    }
+    Card {
+        vertical-stretch: 1;
+        if root.rows.length == 0: Text {
+            text: "No downloads yet. Paste a link above to start one.";
+            color: Theme.text-3;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
         ListView {
-            for row in root.rows: HorizontalBox {
-                height: 40px;
-                Text { text: row.name; width: 30%; vertical-alignment: center; overflow: elide; }
-                Text { text: row.size; width: 9%; vertical-alignment: center; }
-                Text { text: row.status; width: 10%; vertical-alignment: center; overflow: elide; }
-                ProgressIndicator { progress: row.progress; }
-                Text { text: row.speed; width: 9%; vertical-alignment: center; horizontal-alignment: right; }
-                Text { text: row.eta; width: 6%; vertical-alignment: center; horizontal-alignment: right; }
-                if row.can-start: Button { text: "Start"; clicked => { root.start(row.id); } }
-                if row.can-pause: Button { text: "Pause"; clicked => { root.pause(row.id); } }
-                Button { text: "Remove"; clicked => { root.remove(row.id); } }
+            for row in root.rows: DownloadRow {
+                row: row;
+                start => { root.start(row.id); }
+                pause => { root.pause(row.id); }
+                remove => { root.remove(row.id); }
+                details => { root.details(row.id); }
             }
         }
-        HorizontalBox {
-            Text { text: "Crazy Diamond " + root.version + " · " + root.rows.length + " downloads"; }
-            Text { text: root.message; horizontal-alignment: right; overflow: elide; }
+    }
+}
+
+component QueuesPage inherits VerticalLayout {
+    in property <[QueueRow]> queues;
+    callback add-queue(string);
+    callback start-queue(string);
+    callback stop-queue(string);
+    callback delete-queue(string);
+    callback set-queue-max(string, int);
+
+    spacing: 12px;
+    Text { text: "Queues"; color: Theme.text; font-size: Theme.text-xl; font-weight: 600; }
+    Text {
+        text: "A queue runs its downloads a few at a time. Downloads you start yourself use the main queue.";
+        color: Theme.text-2;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        name := LineEdit { placeholder-text: "New queue name"; }
+        PButton {
+            text: "Add queue";
+            primary: true;
+            active: name.text != "";
+            clicked => { root.add-queue(name.text); name.text = ""; }
+        }
+    }
+    Card {
+        vertical-stretch: 1;
+        ListView {
+            for q in root.queues: Rectangle {
+                height: 52px;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 10px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: q.name; color: Theme.text; font-weight: 500; }
+                        Text {
+                            text: (q.running ? "Running" : "Stopped") + " · " + q.count + " downloads";
+                            color: q.running ? Theme.success : Theme.text-3;
+                            font-size: Theme.text-sm;
+                        }
+                    }
+                    Text { text: "At a time"; color: Theme.text-2; vertical-alignment: center; }
+                    SpinBox {
+                        width: 90px;
+                        minimum: 1;
+                        maximum: 32;
+                        value: q.max;
+                        edited(v) => { root.set-queue-max(q.id, v); }
+                    }
+                    if !q.running: PButton { text: "Start"; clicked => { root.start-queue(q.id); } }
+                    if q.running: PButton { text: "Stop"; clicked => { root.stop-queue(q.id); } }
+                    if !q.builtin: PButton { text: "Delete"; danger: true; clicked => { root.delete-queue(q.id); } }
+                }
+            }
+        }
+    }
+}
+
+component SettingsPage inherits ScrollView {
+    in-out property <string> default-dir;
+    in-out property <int> connections;
+    in-out property <int> max-simultaneous;
+    in-out property <int> speed-limit-kb;
+    in-out property <bool> limiter-on;
+    in-out property <bool> close-to-tray;
+    in-out property <bool> show-capture-dialog;
+    in-out property <bool> notifications;
+    in property <string> browser-status;
+    callback browse-default-dir();
+    callback save();
+    callback connect-browsers();
+
+    VerticalLayout {
+        spacing: 14px;
+        padding-right: 12px;
+        Text { text: "Settings"; color: Theme.text; font-size: Theme.text-xl; font-weight: 600; }
+
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Caption { text: "DOWNLOADS"; }
+                Text { text: "Save files to"; color: Theme.text-2; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit { text <=> root.default-dir; }
+                    PButton { text: "Browse…"; clicked => { root.browse-default-dir(); } }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text { text: "Connections per download"; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 1; }
+                    SpinBox { width: 110px; minimum: 1; maximum: 32; value <=> root.connections; }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text { text: "Downloads at the same time"; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 1; }
+                    SpinBox { width: 110px; minimum: 1; maximum: 32; value <=> root.max-simultaneous; }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    CheckBox { text: "Limit speed to (KB/s)"; checked <=> root.limiter-on; horizontal-stretch: 1; }
+                    SpinBox { width: 110px; minimum: 0; maximum: 10000000; value <=> root.speed-limit-kb; enabled: root.limiter-on; }
+                }
+                CheckBox { text: "Ask where to save before each download"; checked <=> root.show-capture-dialog; }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Caption { text: "APP"; }
+                CheckBox { text: "Closing the window keeps Crazy Diamond running in the tray"; checked <=> root.close-to-tray; }
+                CheckBox { text: "Show notifications"; checked <=> root.notifications; }
+            }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Caption { text: "BROWSER"; }
+                Text {
+                    text: "Install Prism's browser extension, then connect it here so links and videos from your browser open in Crazy Diamond.";
+                    color: Theme.text-2;
+                    wrap: word-wrap;
+                }
+                Text { text: root.browser-status; color: Theme.text-3; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: start;
+                    PButton { text: "Connect browsers"; clicked => { root.connect-browsers(); } }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            PButton { text: "Save settings"; primary: true; clicked => { root.save(); } }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Crazy Diamond";
+    preferred-width: 1100px;
+    preferred-height: 680px;
+    background: Theme.canvas;
+    default-font-size: 13px;
+
+    in property <[Row]> rows;
+    in property <[QueueRow]> queues;
+    in property <string> version;
+    in property <string> total-speed;
+    in-out property <string> message;
+    in-out property <int> page: 0;
+
+    // Settings page fields.
+    in-out property <string> s-default-dir;
+    in-out property <int> s-connections;
+    in-out property <int> s-max-simultaneous;
+    in-out property <int> s-speed-limit-kb;
+    in-out property <bool> s-limiter-on;
+    in-out property <bool> s-close-to-tray;
+    in-out property <bool> s-show-capture-dialog;
+    in-out property <bool> s-notifications;
+    in property <string> browser-status;
+
+    callback add-url(string);
+    callback add-video(string);
+    callback start(string);
+    callback pause(string);
+    callback remove(string);
+    callback details(string);
+    callback pause-all();
+    callback resume-all();
+    callback add-queue(string);
+    callback start-queue(string);
+    callback stop-queue(string);
+    callback delete-queue(string);
+    callback set-queue-max(string, int);
+    callback browse-default-dir();
+    callback save-settings();
+    callback connect-browsers();
+
+
+    HorizontalLayout {
+        Rectangle {
+            width: 210px;
+            background: Theme.base;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 4px;
+                HorizontalLayout {
+                    padding-bottom: 14px;
+                    spacing: 8px;
+                    Rectangle {
+                        width: 22px;
+                        height: 22px;
+                        border-radius: 6px;
+                        background: @linear-gradient(135deg, Theme.accent-solid 0%, Theme.accent-2 100%);
+                    }
+                    Text { text: "Crazy Diamond"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; vertical-alignment: center; }
+                }
+                NavItem { text: "Downloads"; selected: root.page == 0; clicked => { root.page = 0; } }
+                NavItem { text: "Queues"; selected: root.page == 1; clicked => { root.page = 1; } }
+                NavItem { text: "Settings"; selected: root.page == 2; clicked => { root.page = 2; } }
+                Rectangle { vertical-stretch: 1; }
+                Text { text: root.total-speed; color: Theme.accent; font-size: Theme.text-sm; }
+                Text { text: "Version " + root.version; color: Theme.text-3; font-size: Theme.text-xs; }
+            }
+        }
+        VerticalLayout {
+            padding: 18px;
+            spacing: 10px;
+            if root.page == 0: DownloadsPage {
+                vertical-stretch: 1;
+                rows: root.rows;
+                add-url(u) => { root.add-url(u); }
+                add-video(u) => { root.add-video(u); }
+                start(id) => { root.start(id); }
+                pause(id) => { root.pause(id); }
+                remove(id) => { root.remove(id); }
+                details(id) => { root.details(id); }
+                pause-all => { root.pause-all(); }
+                resume-all => { root.resume-all(); }
+            }
+            if root.page == 1: QueuesPage {
+                vertical-stretch: 1;
+                queues: root.queues;
+                add-queue(n) => { root.add-queue(n); }
+                start-queue(id) => { root.start-queue(id); }
+                stop-queue(id) => { root.stop-queue(id); }
+                delete-queue(id) => { root.delete-queue(id); }
+                set-queue-max(id, n) => { root.set-queue-max(id, n); }
+            }
+            if root.page == 2: SettingsPage {
+                vertical-stretch: 1;
+                default-dir <=> root.s-default-dir;
+                connections <=> root.s-connections;
+                max-simultaneous <=> root.s-max-simultaneous;
+                speed-limit-kb <=> root.s-speed-limit-kb;
+                limiter-on <=> root.s-limiter-on;
+                close-to-tray <=> root.s-close-to-tray;
+                show-capture-dialog <=> root.s-show-capture-dialog;
+                notifications <=> root.s-notifications;
+                browser-status: root.browser-status;
+                browse-default-dir => { root.browse-default-dir(); }
+                save => { root.save-settings(); }
+                connect-browsers => { root.connect-browsers(); }
+            }
+            Text { text: root.message; color: Theme.text-2; font-size: Theme.text-sm; overflow: elide; }
         }
     }
 }

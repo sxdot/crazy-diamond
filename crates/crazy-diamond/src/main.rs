@@ -1,54 +1,58 @@
-//! Crazy Diamond: a Slint front end over `prism-core`. No JavaScript, no web view.
+//! Crazy Diamond: a native Linux download manager. A Slint front end over Prism's `prism-core`;
+//! no JavaScript, no web view.
 
+mod app;
+mod browser;
+mod pages;
 mod rows;
+mod tray;
+mod windows;
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::time::Duration;
 
 use anyhow::Result;
 use prism_core::events::CoreEvent;
-use prism_core::manager::{Core, CoreOptions, NewItem, StartMode};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use prism_core::manager::{Core, CoreOptions};
+use slint::{ComponentHandle, ModelRc, SharedString};
 use tokio::sync::broadcast::error::RecvError;
+
+use crate::app::{App, app};
 
 slint::include_modules!();
 
-thread_local! {
-    /// The list model lives on the UI thread; core events are forwarded here.
-    static LIST: RefCell<Option<Rc<rows::List>>> = const { RefCell::new(None) };
-}
-
-fn with_list(f: impl FnOnce(&rows::List)) {
-    LIST.with(|l| {
-        if let Some(list) = l.borrow().as_ref() {
-            f(list)
-        }
-    });
-}
-
 fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter("info").init();
+    // The browser's native host starts us with --background: tray only, no window.
+    let background = std::env::args().any(|a| a == "--background");
 
     // The core is async; give it its own runtime and keep the UI on the main thread.
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
         .enable_all()
         .build()?;
-    // Browser IPC stays off until the native front end handles capture requests.
-    let core = rt.block_on(Core::start(CoreOptions { ipc: false, ..CoreOptions::default() }))?;
+    let core = rt.block_on(Core::start(CoreOptions::default()))?;
+    browser::remember_app_path(&core);
     let boot = core.bootstrap();
 
-    let ui = MainWindow::new()?;
-    ui.set_version(SharedString::from(boot.version.as_str()));
-    let model = Rc::new(VecModel::<Row>::default());
-    let list = Rc::new(rows::List::new(model.clone()));
-    list.reset(&boot.items);
-    ui.set_rows(ModelRc::from(model));
-    LIST.with(|l| *l.borrow_mut() = Some(list));
+    let main = MainWindow::new()?;
+    main.set_version(SharedString::from(boot.version.as_str()));
+    let app = App::install(core.clone(), rt.handle().clone(), main);
+    app.list.reset(&boot.items);
+    app.main.set_rows(ModelRc::from(app.list.model()));
+    app.main.set_queues(ModelRc::from(app.queues.clone()));
+    pages::load_queues(&boot.queues);
+    pages::load_settings(&boot.settings);
+    browser::refresh_status();
+    pages::wire(&app.main);
+    windows::wire_main(&app.main);
+
+    // Browser requests that arrived before the window existed.
+    for c in boot.captures {
+        windows::open_capture(c);
+    }
 
     // Core events -> UI thread.
     let mut events = core.subscribe();
-    let weak = ui.as_weak();
     let c = core.clone();
     rt.spawn(async move {
         loop {
@@ -57,82 +61,60 @@ fn main() -> Result<()> {
                 // Missed some events: reload the whole list.
                 Err(RecvError::Lagged(_)) => {
                     let items = c.bootstrap().items;
-                    let _ = slint::invoke_from_event_loop(move || with_list(|l| l.reset(&items)));
+                    let _ = slint::invoke_from_event_loop(move || app().list.reset(&items));
                     continue;
                 }
                 Err(RecvError::Closed) => break,
             };
-            let weak = weak.clone();
-            let _ = slint::invoke_from_event_loop(move || apply(&weak, event));
+            let _ = slint::invoke_from_event_loop(move || apply(event));
         }
     });
 
-    let c = core.clone();
-    let weak = ui.as_weak();
-    ui.on_add_url(move |text| {
-        let urls: Vec<NewItem> = text
-            .split_whitespace()
-            .map(|u| NewItem { url: u.to_string(), ..NewItem::default() })
-            .collect();
-        if urls.is_empty() {
-            return;
-        }
-        let msg = match c.add_items(urls, StartMode::Now) {
-            Ok(added) => format!("Added {}", added.len()),
-            Err(e) => format!("Could not add: {e:#}"),
-        };
-        if let Some(ui) = weak.upgrade() {
-            ui.set_message(msg.into());
-        }
+    // Sidebar total speed, once a second.
+    let speed_timer = slint::Timer::default();
+    speed_timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+        let a = app();
+        let total = a.list.total_speed();
+        let text = if total > 0 { format!("↓ {}/s", rows::bytes(total)) } else { String::new() };
+        a.main.set_total_speed(text.into());
     });
-    let c = core.clone();
-    ui.on_start(move |id| c.start_items(&[id.to_string()]));
-    let c = core.clone();
-    ui.on_pause(move |id| c.pause_items(&[id.to_string()]));
-    let c = core.clone();
-    let handle = rt.handle().clone();
-    let weak = ui.as_weak();
-    ui.on_remove(move |id| {
-        let c = c.clone();
-        let weak = weak.clone();
-        // Keeps the file; moves the entry to Prism's trash like upstream's default "Remove".
-        handle.spawn(async move {
-            if let Err(e) = c.delete_items(&[id.to_string()], false, false).await {
-                let msg = format!("Could not remove: {e:#}");
-                let _ = weak.upgrade_in_event_loop(move |ui| ui.set_message(msg.into()));
-            }
-        });
-    });
-    let c = core.clone();
-    ui.on_pause_all(move || c.pause_all());
-    let c = core.clone();
-    ui.on_resume_all(move || c.resume_all());
 
-    ui.run()?;
+    tray::spawn();
+    if !background {
+        app.main.show()?;
+    }
+    slint::run_event_loop_until_quit()?;
+
     rt.block_on(core.shutdown());
     Ok(())
 }
 
 /// Apply one core event on the UI thread.
-fn apply(weak: &slint::Weak<MainWindow>, event: CoreEvent) {
+fn apply(event: CoreEvent) {
+    let a = app();
     match event {
-        CoreEvent::ItemsAdded(items) => with_list(|l| items.iter().for_each(|i| l.upsert(i))),
-        CoreEvent::ItemUpdated(item) => with_list(|l| l.upsert(&item)),
-        CoreEvent::ItemsRemoved(ids) => with_list(|l| ids.iter().for_each(|id| l.remove(id))),
-        CoreEvent::Progress(batch) => with_list(|l| batch.iter().for_each(|p| l.progress(p))),
+        CoreEvent::ItemsAdded(items) => items.iter().for_each(|i| a.list.upsert(i)),
+        CoreEvent::ItemUpdated(item) => a.list.upsert(&item),
+        CoreEvent::ItemsRemoved(ids) => ids.iter().for_each(|id| a.list.remove(id)),
+        CoreEvent::Progress(batch) => batch.iter().for_each(|p| a.list.progress(p)),
+        CoreEvent::QueuesChanged(qs) => pages::load_queues(&qs),
+        CoreEvent::SettingsChanged(s) => pages::load_settings(&s),
+        CoreEvent::CaptureRequested(c) => windows::open_capture(c),
+        CoreEvent::CaptureUpdated(c) => windows::update_capture(c),
+        CoreEvent::VideoRequested(v) => windows::open_video(v),
         CoreEvent::Completed(item) => {
-            let msg = format!("Finished {}", item.file_name);
-            with_list(|l| l.upsert(&item));
-            if let Some(ui) = weak.upgrade() {
-                ui.set_message(msg.into());
-            }
+            a.list.upsert(&item);
+            a.main.set_message(format!("Finished {}", item.file_name).into());
+            app::notify("Download finished", &item.file_name);
         }
         CoreEvent::Failed(item) => {
-            let msg = format!("Failed {}: {}", item.file_name, item.error.clone().unwrap_or_default());
-            with_list(|l| l.upsert(&item));
-            if let Some(ui) = weak.upgrade() {
-                ui.set_message(msg.into());
-            }
+            let why = item.error.clone().unwrap_or_default();
+            a.list.upsert(&item);
+            a.main.set_message(format!("Failed {}: {why}", item.file_name).into());
+            app::notify("Download failed", &format!("{}\n{why}", item.file_name));
+        }
+        CoreEvent::QueueFinished { name, .. } => {
+            a.main.set_message(format!("Queue {name} finished").into());
         }
         _ => {}
     }

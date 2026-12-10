@@ -12,8 +12,10 @@ Linux desktops.
 - **Same engine as upstream:** multi-connection segmented downloads with work stealing, crash-safe resume,
   queues and scheduler, categories, site grabber, yt-dlp/ffmpeg video, torrents (librqbit), HLS/DASH, FTP.
 
-> Status: early. `crates/crazy-diamond` currently opens a main window listing your downloads with
-> pause/resume all. The rest of the UI is being rebuilt.
+> Status: early, but usable. Working so far: the download list with live progress, the
+> "Download file" dialog (name, folder, login), a details window (connection segments and speed
+> graph), the video picker (yt-dlp qualities, playlists), queues, the main settings, browser
+> capture through the upstream extension, a tray icon and desktop notifications.
 
 ## Layout
 
