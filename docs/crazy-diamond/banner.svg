@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320">
+<defs>
+  <linearGradient id="bbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d0e13"/><stop offset="1" stop-color="#07080b"/></linearGradient>
+  <radialGradient id="bglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#6461f2" stop-opacity=".45"/><stop offset="1" stop-color="#6461f2" stop-opacity="0"/></radialGradient>
+  <radialGradient id="bglow2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3dd68c" stop-opacity=".12"/><stop offset="1" stop-color="#3dd68c" stop-opacity="0"/></radialGradient>
+  <linearGradient id="btitle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9c8ff"/></linearGradient>
+  <pattern id="bdots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#8e8cff" fill-opacity=".10"/></pattern>
+  <linearGradient id="bfade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
+  <mask id="bmask"><rect width="1280" height="320" fill="url(#bfade)"/></mask>
+</defs>
+<rect width="1280" height="320" rx="24" fill="url(#bbg)"/>
+<rect width="1280" height="320" rx="24" fill="url(#bdots)" mask="url(#bmask)"/>
+<!-- falling data streaks on the right -->
+<g stroke-linecap="round" stroke-width="3">
+  <line x1="1010" y1="40" x2="1010" y2="110" stroke="#8e8cff" stroke-opacity=".35"/>
+  <line x1="1060" y1="90" x2="1060" y2="200" stroke="#3dd68c" stroke-opacity=".35"/>
+  <line x1="1110" y1="30" x2="1110" y2="80" stroke="#8e8cff" stroke-opacity=".25"/>
+  <line x1="1160" y1="140" x2="1160" y2="260" stroke="#8e8cff" stroke-opacity=".3"/>
+  <line x1="1210" y1="60" x2="1210" y2="150" stroke="#3dd68c" stroke-opacity=".25"/>
+  <line x1="960" y1="180" x2="960" y2="240" stroke="#8e8cff" stroke-opacity=".2"/>
+</g>
+<ellipse cx="190" cy="165" rx="190" ry="150" fill="url(#bglow)"/>
+<ellipse cx="1100" cy="160" rx="260" ry="160" fill="url(#bglow2)"/>
+<svg x="70" y="40" width="240" height="240" viewBox="0 0 64 64">
+<defs>
+  <linearGradient id="tbl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1f0ff"/><stop offset="1" stop-color="#bdbbff"/></linearGradient>
+  <linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d8ff"/><stop offset="1" stop-color="#a6a4ff"/></linearGradient>
+  <linearGradient id="cm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3b1ff"/><stop offset="1" stop-color="#8e8cff"/></linearGradient>
+  <linearGradient id="cd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8e8cff"/><stop offset="1" stop-color="#6461f2"/></linearGradient>
+  <linearGradient id="pl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9b99ff"/><stop offset="1" stop-color="#5b58e6"/></linearGradient>
+  <linearGradient id="pc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aeacff"/><stop offset="1" stop-color="#6c69f5"/></linearGradient>
+  <linearGradient id="pd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6461f2"/><stop offset="1" stop-color="#3a37b8"/></linearGradient>
+  <linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cf5bb"/><stop offset="1" stop-color="#1fae6a"/></linearGradient>
+  <radialGradient id="sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="32" cy="60.5" rx="17" ry="3" fill="url(#sh)"/>
+<!-- crown -->
+<path d="M3 24 L15 8 L22 24 Z" fill="url(#cm)"/>
+<path d="M15 8 L32 8 L22 24 Z" fill="url(#cl)"/>
+<path d="M22 24 L32 8 L42 24 Z" fill="url(#tbl)"/>
+<path d="M32 8 L49 8 L42 24 Z" fill="url(#cl)"/>
+<path d="M49 8 L61 24 L42 24 Z" fill="url(#cd)"/>
+<!-- pavilion -->
+<path d="M3 24 L22 24 L32 58 Z" fill="url(#pl)"/>
+<path d="M22 24 L42 24 L32 58 Z" fill="url(#pc)"/>
+<path d="M42 24 L61 24 L32 58 Z" fill="url(#pd)"/>
+<!-- edges -->
+<path d="M3 24 H61 M15 8 L22 24 L32 8 L42 24 L49 8 M22 24 L32 58 L42 24" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M15 8 H49 L61 24 L32 58 L3 24 Z" fill="none" stroke="#2c2a8f" stroke-opacity=".55" stroke-width="1" stroke-linejoin="round"/>
+<!-- arrow: dark rim, green body, light top edge -->
+<path d="M32 17 V40 M23 31.5 L32 40.5 L41 31.5" fill="none" stroke="#0b3a25" stroke-opacity=".85" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32 17 V40 M23 31.5 L32 40.5 L41 31.5" fill="none" stroke="url(#ar)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30.8 18.5 V36" fill="none" stroke="#d8ffec" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round"/>
+<!-- sparkle -->
+<path d="M14 3.5 L15 7 L18.5 8 L15 9 L14 12.5 L13 9 L9.5 8 L13 7 Z" fill="#ffffff"/>
+</svg>
+<text x="350" y="160" font-family="Noto Sans, Inter, sans-serif" font-size="84" font-weight="700" fill="url(#btitle)" letter-spacing="-1">Crazy Diamond</text>
+<text x="354" y="208" font-family="Noto Sans, Inter, sans-serif" font-size="27" fill="#a3a5b4">A native download manager for Linux and Windows</text>
+<g font-family="Noto Sans, Inter, sans-serif" font-size="18" font-weight="600">
+  <rect x="354" y="236" width="74" height="34" rx="17" fill="#8e8cff" fill-opacity=".14" stroke="#8e8cff" stroke-opacity=".45"/><text x="391" y="259" text-anchor="middle" fill="#c9c8ff">Rust</text>
+  <rect x="438" y="236" width="76" height="34" rx="17" fill="#8e8cff" fill-opacity=".14" stroke="#8e8cff" stroke-opacity=".45"/><text x="476" y="259" text-anchor="middle" fill="#c9c8ff">Slint</text>
+  <rect x="524" y="236" width="176" height="34" rx="17" fill="#3dd68c" fill-opacity=".12" stroke="#3dd68c" stroke-opacity=".45"/><text x="612" y="259" text-anchor="middle" fill="#8ff0bf">No JavaScript</text>
+  <rect x="710" y="236" width="176" height="34" rx="17" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".18"/><text x="798" y="259" text-anchor="middle" fill="#a3a5b4">Fork of Prism</text>
+</g>
+</svg>

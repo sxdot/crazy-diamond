@@ -1,4 +1,4 @@
-# Crazy Diamond
+<p align="center"><img src="docs/crazy-diamond/banner.png" alt="Crazy Diamond: a native download manager for Linux and Windows" width="100%"></p>
 
 **A native Linux and Windows fork of [Prism Download Manager](https://github.com/FortoGraphy/prism-download-manager), with no JavaScript or React.**
 
