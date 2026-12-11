@@ -37,6 +37,7 @@ export struct Row {
     pinned: bool,
     category: string,
     host: string,
+    archive: bool,
 }
 
 export struct QueueRow {
@@ -91,6 +92,7 @@ component DownloadRow inherits Rectangle {
         Menu {
             if !root.item.trashed: MenuItem { title: "Open"; enabled: root.item.done; activated => { root.menu("open", ""); } }
             if !root.item.trashed: MenuItem { title: "Show in folder"; activated => { root.menu("reveal", ""); } }
+            if !root.item.trashed: MenuItem { title: "Extract here"; enabled: root.item.done && root.item.archive; activated => { root.menu("extract", ""); } }
             if !root.item.trashed: MenuItem { title: "Convert or make smaller…"; enabled: root.item.done; activated => { root.menu("tools", ""); } }
             if !root.item.trashed: MenuSeparator {}
             if !root.item.trashed: MenuItem { title: "Resume"; activated => { root.menu("resume", ""); } }

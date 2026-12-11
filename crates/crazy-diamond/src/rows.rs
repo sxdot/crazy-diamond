@@ -396,6 +396,7 @@ impl List {
             pinned: item.pinned,
             category: self.category_name(&item.category).into(),
             host: host(&item.url).into(),
+            archive: crate::extract::kind_of(&item.file_name).is_some(),
         }
     }
 }

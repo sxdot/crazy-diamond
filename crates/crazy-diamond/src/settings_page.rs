@@ -95,6 +95,9 @@ static SECTIONS: &[&[Def]] = &[
         d("downloads.continueOnStart", "Continue unfinished downloads on start", "What was downloading when Crazy Diamond closed.", Bool),
         d("downloads.autoStart", "Start browser downloads at once", "When no dialog is shown for them.", Bool),
         d("downloads.verifyChecksums", "Check checksums when they are known", "", Bool),
+        d("downloads.autoExtract", "Extract archives when they finish", "zip, 7z, rar, tar (.gz .xz .zst .bz2), single .gz/.xz/.zst/.bz2 files, .cab and .iso.", Bool),
+        d("downloads.extractToFolder", "…into a folder named after the archive", "Otherwise next to it.", Bool),
+        d("downloads.deleteAfterExtract", "…then move the archive to the trash", "Only when everything was extracted.", Bool),
         d("downloads.useServerTimestamp", "Give files the server's date", "Instead of the time they were downloaded.", Bool),
     ],
     // Connection

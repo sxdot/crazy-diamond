@@ -18,6 +18,7 @@ mod grab;
 mod media_tools;
 mod models;
 mod mini;
+mod extract;
 mod statistics;
 mod tray;
 mod windows;
@@ -172,6 +173,7 @@ fn apply_inner(event: CoreEvent) {
             a.main.set_message(format!("Finished {}", item.file_name).into());
             app::notify("Download finished", &item.file_name);
             lists::completed(&item);
+            extract::on_completed(&item);
         }
         CoreEvent::Failed(item) => {
             let why = item.error.clone().unwrap_or_default();

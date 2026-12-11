@@ -257,6 +257,12 @@ pub struct Downloads {
     /// Give a finished file the server's date (HTTP Last-Modified, FTP MDTM) instead of the time of
     /// the download (#116).
     pub use_server_timestamp: bool,
+    /// Unpack finished archives (zip, 7z, rar, tar.*, gz/xz/zst/bz2, cab, iso) next to them.
+    pub auto_extract: bool,
+    /// Into a folder named after the archive (`movie.zip` -> `movie/`) instead of beside it.
+    pub extract_to_folder: bool,
+    /// Move the archive to the system trash once it unpacked without errors.
+    pub delete_after_extract: bool,
 }
 
 impl Default for Downloads {
@@ -277,6 +283,9 @@ impl Default for Downloads {
             verify_checksums: true,
             auto_start: true,
             use_server_timestamp: false,
+            auto_extract: false,
+            extract_to_folder: true,
+            delete_after_extract: false,
         }
     }
 }
