@@ -4,6 +4,7 @@
 // Release builds on Windows open no console window.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod actions;
 mod app;
 mod browser;
 mod pages;
@@ -40,14 +41,19 @@ fn main() -> Result<()> {
     let main = MainWindow::new()?;
     main.set_version(SharedString::from(boot.version.as_str()));
     let state = App::install(core.clone(), rt.handle().clone(), main);
+    state.list.set_categories(&boot.categories);
     state.list.reset(&boot.items);
     state.main.set_rows(ModelRc::from(state.list.model()));
+    state.main.set_side_status(ModelRc::from(state.list.side_status.clone()));
+    state.main.set_side_categories(ModelRc::from(state.list.side_categories.clone()));
+    state.main.set_side_queues(ModelRc::from(state.list.side_queues.clone()));
     state.main.set_queues(ModelRc::from(state.queues.clone()));
     pages::load_queues(&boot.queues);
     pages::load_settings(&boot.settings);
     browser::refresh_status();
     pages::wire(&state.main);
     windows::wire_main(&state.main);
+    actions::wire(&state.main);
 
     // Browser requests that arrived before the window existed.
     for c in boot.captures {
@@ -73,14 +79,10 @@ fn main() -> Result<()> {
         }
     });
 
-    // Sidebar total speed, once a second.
-    let speed_timer = slint::Timer::default();
-    speed_timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
-        let a = app();
-        let total = a.list.total_speed();
-        let text = if total > 0 { format!("↓ {}/s", rows::bytes(total)) } else { String::new() };
-        a.main.set_total_speed(text.into());
-    });
+    // Status bar, once a second: running downloads, total speed, free space.
+    let status_timer = slint::Timer::default();
+    status_timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), status_bar);
+    status_bar();
 
     tray::spawn();
     if !background {
@@ -92,10 +94,37 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+fn status_bar() {
+    let a = app();
+    let total = a.list.total_speed();
+    let text = if total > 0 { format!("↓ {}/s", rows::bytes(total)) } else { String::new() };
+    a.main.set_total_speed(text.into());
+    let active = a.list.active_count();
+    a.main.set_status_text(
+        match active {
+            0 => "Nothing downloading".to_string(),
+            1 => "1 downloading".to_string(),
+            n => format!("{n} downloading"),
+        }
+        .into(),
+    );
+    let dir = a.core.settings().downloads.default_dir.clone();
+    let free = prism_core::platform::available_space(&dir)
+        .map(|b| format!("{} free", rows::bytes(b)))
+        .unwrap_or_default();
+    a.main.set_free_space(free.into());
+}
+
 /// Apply one core event on the UI thread.
 fn apply(event: CoreEvent) {
+    apply_inner(event);
+    actions::refresh_selection();
+}
+
+fn apply_inner(event: CoreEvent) {
     let a = app();
     match event {
+        CoreEvent::CategoriesChanged(cats) => a.list.set_categories(&cats),
         CoreEvent::ItemsAdded(items) => items.iter().for_each(|i| a.list.upsert(i)),
         CoreEvent::ItemUpdated(item) => a.list.upsert(&item),
         CoreEvent::ItemsRemoved(ids) => ids.iter().for_each(|id| a.list.remove(id)),

@@ -40,19 +40,6 @@ pub fn wire_main(main: &MainWindow) {
     });
     main.on_start(|id| app().core.start_items(&[id.to_string()]));
     main.on_pause(|id| app().core.pause_items(&[id.to_string()]));
-    main.on_remove(|id| {
-        let a = app();
-        let core = a.core.clone();
-        let weak = a.main.as_weak();
-        // Keeps the file; the entry goes to the trash (or away, per settings), like upstream.
-        a.rt.spawn(async move {
-            if let Err(e) = core.delete_items(&[id.to_string()], false, false).await {
-                let msg = format!("Could not remove: {e:#}");
-                let _ = weak.upgrade_in_event_loop(move |ui| ui.set_message(msg.into()));
-            }
-        });
-    });
-    main.on_details(|id| open_details(id.to_string()));
     main.on_pause_all(|| app().core.pause_all());
     main.on_resume_all(|| app().core.resume_all());
     main.window().on_close_requested(|| {

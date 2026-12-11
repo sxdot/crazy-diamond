@@ -48,6 +48,7 @@ pub fn wire(main: &MainWindow) {
 
 pub fn load_queues(queues: &[Queue]) {
     let a = app();
+    a.list.set_queues(queues);
     // How many unfinished downloads each queue holds.
     let mut counts: HashMap<String, i32> = HashMap::new();
     for item in a.core.bootstrap().items {

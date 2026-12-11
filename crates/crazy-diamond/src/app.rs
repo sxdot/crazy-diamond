@@ -50,7 +50,7 @@ impl App {
             core,
             rt,
             main,
-            list: List::new(Rc::new(VecModel::default())),
+            list: List::new(),
             queues: Rc::new(VecModel::default()),
             captures: RefCell::default(),
             videos: RefCell::default(),
