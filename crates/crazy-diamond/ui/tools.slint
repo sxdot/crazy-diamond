@@ -1,0 +1,192 @@
+import { LineEdit, ListView, CheckBox, ComboBox, SpinBox } from "std-widgets.slint";
+import { Theme, PButton, Caption, Card, PProgress, Field } from "theme.slint";
+import { PickRow } from "batch.slint";
+
+// A media job (convert, shrink, zip) in the Tools page.
+export struct JobRow {
+    id: string,
+    name: string,
+    status: string,
+    progress: float,
+    tone: int,
+    running: bool,
+    done: bool,
+}
+
+// Website grabber: crawl a site and collect its files.
+export component GrabberPage inherits VerticalLayout {
+    in property <[string]> projects;
+    in property <[PickRow]> found;
+    in property <bool> running;
+    in property <string> status;
+    in property <string> summary;
+    in-out property <string> url;
+    in-out property <int> depth: 2;
+    in-out property <int> scope: 0;
+    in-out property <string> extensions;
+    in-out property <bool> embedded;
+    in-out property <string> folder;
+    in-out property <bool> keep-structure;
+    in-out property <int> project: -1;
+    callback start();
+    callback stop();
+    callback open-project(int);
+    callback delete-project();
+    callback toggle(int, bool);
+    callback all(bool);
+    callback download(bool);
+    callback browse();
+
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: "Website grabber"; color: Theme.text; font-size: Theme.text-xl; font-weight: 700; horizontal-stretch: 1; vertical-alignment: center; }
+        if root.projects.length > 0: ComboBox {
+            width: 240px;
+            model: root.projects;
+            current-index <=> root.project;
+            selected => { root.open-project(self.current-index); }
+        }
+        if root.project >= 0: PButton { text: "Delete"; danger: true; clicked => { root.delete-project(); } }
+    }
+    Text { text: "Visits a site's pages and lists the files they link to, so you can download them all at once."; color: Theme.text-2; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit { placeholder-text: "https://example.com/downloads/"; text <=> root.url; }
+        if !root.running: PButton { text: "Start"; primary: true; active: root.url != ""; clicked => { root.start(); } }
+        if root.running: PButton { text: "Stop"; danger: true; clicked => { root.stop(); } }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Field { label: "Follow links this deep"; SpinBox { width: 120px; minimum: 0; maximum: 10; value <=> root.depth; } }
+        Field {
+            label: "Pages to visit";
+            ComboBox { width: 220px; model: ["This site only", "This domain", "Below this address", "Anywhere"]; current-index <=> root.scope; }
+        }
+        Field { label: "File types (empty = any file)"; horizontal-stretch: 1; LineEdit { text <=> root.extensions; placeholder-text: "pdf zip mp3"; } }
+    }
+    CheckBox { text: "Also collect pictures, videos and sounds shown on the pages"; checked <=> root.embedded; }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.status; color: root.running ? Theme.accent : Theme.text-3; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: root.summary; color: Theme.text-2; vertical-alignment: center; }
+        PButton { text: "Select all"; clicked => { root.all(true); } }
+        PButton { text: "Select none"; clicked => { root.all(false); } }
+    }
+    Card {
+        vertical-stretch: 1;
+        if root.found.length == 0: Text { text: "Files found show here."; color: Theme.text-3; horizontal-alignment: center; vertical-alignment: center; }
+        ListView {
+            for r[i] in root.found: HorizontalLayout {
+                height: 36px;
+                padding-left: 10px;
+                padding-right: 12px;
+                spacing: 8px;
+                CheckBox { checked: r.checked; toggled => { root.toggle(i, self.checked); } }
+                Text { text: r.name; color: Theme.text; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                Text { text: r.detail; color: Theme.text-3; font-family: Theme.mono-font; font-size: Theme.text-sm; vertical-alignment: center; overflow: elide; max-width: 320px; }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit { placeholder-text: "Save to (empty = each category's folder)"; text <=> root.folder; }
+        PButton { text: "Browse…"; clicked => { root.browse(); } }
+        CheckBox { text: "Keep the site's folders"; checked <=> root.keep-structure; }
+        PButton { text: "Download later"; active: root.found.length > 0; clicked => { root.download(false); } }
+        PButton { text: "Download"; primary: true; active: root.found.length > 0; clicked => { root.download(true); } }
+    }
+}
+
+// Convert, make smaller, or zip files.
+export component ToolsPage inherits VerticalLayout {
+    in property <[string]> files;
+    in property <[JobRow]> jobs;
+    in property <[string]> targets;
+    in-out property <int> mode: 0;
+    in-out property <int> target: 0;
+    in-out property <bool> high-quality;
+    in-out property <int> preset: 0;
+    in-out property <int> custom-mb: 10;
+    callback add-files();
+    callback clear-files();
+    callback run();
+    callback cancel-job(string);
+    callback reveal-job(string);
+    callback clear-jobs();
+    callback mode-changed();
+
+    spacing: 10px;
+    Text { text: "Media tools"; color: Theme.text; font-size: Theme.text-xl; font-weight: 700; }
+    Text { text: "Convert pictures, songs and videos, make them small enough to send, or pack files into a ZIP. Uses ffmpeg (downloaded on first use)."; color: Theme.text-2; wrap: word-wrap; }
+    Card {
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                Caption { text: root.files.length + " FILES"; vertical-alignment: center; horizontal-stretch: 1; }
+                PButton { text: "Add files…"; clicked => { root.add-files(); } }
+                PButton { text: "Clear"; active: root.files.length > 0; clicked => { root.clear-files(); } }
+            }
+            for f in root.files: Text { text: f; color: Theme.text-2; overflow: elide; font-size: Theme.text-sm; }
+            HorizontalLayout {
+                spacing: 12px;
+                Field {
+                    label: "Do";
+                    ComboBox { width: 180px; model: ["Convert", "Make smaller", "Pack into a ZIP"]; current-index <=> root.mode; selected => { root.mode-changed(); } }
+                }
+                if root.mode == 0: Field {
+                    label: "To";
+                    ComboBox { width: 140px; model: root.targets; current-index <=> root.target; }
+                }
+                if root.mode == 0: Field {
+                    label: " ";
+                    CheckBox { text: "Higher quality"; checked <=> root.high-quality; }
+                }
+                if root.mode == 1: Field {
+                    label: "For";
+                    ComboBox { width: 200px; model: ["Discord · 20 MB", "E-mail · 25 MB", "WhatsApp · 16 MB", "Custom size"]; current-index <=> root.preset; }
+                }
+                if root.mode == 1 && root.preset == 3: Field {
+                    label: "MB";
+                    SpinBox { width: 120px; minimum: 1; maximum: 100000; value <=> root.custom-mb; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: LayoutAlignment.end;
+                    PButton { text: "Start"; primary: true; active: root.files.length > 0; clicked => { root.run(); } }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        Caption { text: "JOBS"; horizontal-stretch: 1; vertical-alignment: center; }
+        PButton { text: "Clear finished"; active: root.jobs.length > 0; clicked => { root.clear-jobs(); } }
+    }
+    Card {
+        vertical-stretch: 1;
+        if root.jobs.length == 0: Text { text: "Nothing yet."; color: Theme.text-3; horizontal-alignment: center; vertical-alignment: center; }
+        ListView {
+            for j in root.jobs: HorizontalLayout {
+                height: 54px;
+                padding-left: 12px;
+                padding-right: 10px;
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: LayoutAlignment.center;
+                    spacing: 4px;
+                    horizontal-stretch: 1;
+                    Text { text: j.name; color: Theme.text; overflow: elide; }
+                    PProgress { value: j.progress; tone: j.tone; }
+                    Text { text: j.status; color: j.tone == 2 ? Theme.danger : Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
+                }
+                VerticalLayout {
+                    alignment: LayoutAlignment.center;
+                    if j.running: PButton { text: "Cancel"; clicked => { root.cancel-job(j.id); } }
+                    if j.done: PButton { text: "\u{f07c}"; tip: "Show in folder"; clicked => { root.reveal-job(j.id); } }
+                }
+            }
+        }
+    }
+}

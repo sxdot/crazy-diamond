@@ -14,6 +14,8 @@ mod rows;
 mod settings_page;
 mod sound;
 mod lists;
+mod grab;
+mod media_tools;
 mod statistics;
 mod tray;
 mod windows;
@@ -64,6 +66,8 @@ fn main() -> Result<()> {
     windows::wire_main(&state.main);
     actions::wire(&state.main);
     statistics::wire(&state.main);
+    grab::wire(&state.main);
+    media_tools::wire(&state.main);
     // Open on the list the user picked.
     if boot.settings.appearance.start_view == "unfinished" {
         state.main.invoke_set_view("unfinished".into());
@@ -174,6 +178,8 @@ fn apply_inner(event: CoreEvent) {
             a.main.set_message(format!("Queue {name} finished").into());
         }
         CoreEvent::BatchRequested(info) => lists::open_batch(info),
+        CoreEvent::Grabber { project_id, event } => grab::event(&project_id, event),
+        CoreEvent::MediaJob(_) => media_tools::refresh_jobs(),
         CoreEvent::OpenTorrent { source } => lists::open_torrent(&source),
         CoreEvent::PlaySound { kind } => {
             let s = a.core.settings().sounds;

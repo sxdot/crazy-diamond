@@ -321,6 +321,10 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
             m.set_dialog("delete".into());
         }
         "restore" => core.restore_items(&ids),
+        "tools" => {
+            let paths = items(&ids).iter().filter(|i| i.status == Status::Completed).map(|i| i.path()).collect();
+            crate::media_tools::open_with(paths);
+        }
         _ => tracing::warn!("unknown action {action}"),
     }
 }

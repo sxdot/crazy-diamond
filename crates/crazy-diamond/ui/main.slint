@@ -13,8 +13,9 @@ import { DetailsWindow, Segment } from "details.slint";
 import { VideoWindow, VideoChoice } from "video.slint";
 import { BatchWindow, TorrentWindow, PickRow } from "batch.slint";
 import { CompleteWindow } from "complete.slint";
+import { GrabberPage, ToolsPage, JobRow } from "tools.slint";
 
-export { Theme, CaptureWindow, DetailsWindow, Segment, VideoWindow, VideoChoice, BatchWindow, TorrentWindow, PickRow, CompleteWindow }
+export { Theme, CaptureWindow, DetailsWindow, Segment, VideoWindow, VideoChoice, BatchWindow, TorrentWindow, PickRow, CompleteWindow, JobRow }
 
 export struct Row {
     id: string,
@@ -88,6 +89,7 @@ component DownloadRow inherits Rectangle {
         Menu {
             if !root.item.trashed: MenuItem { title: "Open"; enabled: root.item.done; activated => { root.menu("open", ""); } }
             if !root.item.trashed: MenuItem { title: "Show in folder"; activated => { root.menu("reveal", ""); } }
+            if !root.item.trashed: MenuItem { title: "Convert or make smaller…"; enabled: root.item.done; activated => { root.menu("tools", ""); } }
             if !root.item.trashed: MenuSeparator {}
             if !root.item.trashed: MenuItem { title: "Resume"; activated => { root.menu("resume", ""); } }
             if !root.item.trashed: MenuItem { title: "Pause"; activated => { root.menu("pause", ""); } }
@@ -627,6 +629,29 @@ export component MainWindow inherits Window {
     in-out property <int> q-after;
     in-out property <string> q-command;
     in property <string> q-next;
+    // Grabber (page 4).
+    in property <[string]> g-projects;
+    in property <[PickRow]> g-found;
+    in property <bool> g-running;
+    in property <string> g-status;
+    in property <string> g-summary;
+    in-out property <string> g-url;
+    in-out property <int> g-depth: 2;
+    in-out property <int> g-scope;
+    in-out property <string> g-extensions;
+    in-out property <bool> g-embedded;
+    in-out property <string> g-folder;
+    in-out property <bool> g-keep;
+    in-out property <int> g-project: -1;
+    // Media tools (page 5).
+    in property <[string]> t-files;
+    in property <[JobRow]> t-jobs;
+    in property <[string]> t-targets;
+    in-out property <int> t-mode;
+    in-out property <int> t-target;
+    in-out property <bool> t-high;
+    in-out property <int> t-preset;
+    in-out property <int> t-custom-mb: 10;
     // Statistics.
     in property <string> st-total-bytes;
     in property <string> st-total-files;
@@ -671,6 +696,21 @@ export component MainWindow inherits Window {
     callback dialog-browse();
     callback dialog-delete-category();
     callback show-statistics();
+    callback g-start();
+    callback g-stop();
+    callback g-open-project(int);
+    callback g-delete-project();
+    callback g-toggle(int, bool);
+    callback g-all(bool);
+    callback g-download(bool);
+    callback g-browse();
+    callback t-add-files();
+    callback t-clear-files();
+    callback t-run();
+    callback t-cancel-job(string);
+    callback t-reveal-job(string);
+    callback t-clear-jobs();
+    callback t-mode-changed();
     callback q-toggle-day(int, bool);
     callback clear-statistics();
 
@@ -754,6 +794,8 @@ export component MainWindow inherits Window {
                     }
                 }
                 Rectangle { height: 1px; background: Theme.border-subtle; }
+                NavItem { text: "Website grabber"; icon: "\u{f0ac}"; selected: root.page == 4; clicked => { root.page = 4; } }
+                NavItem { text: "Media tools"; icon: "\u{f0ad}"; selected: root.page == 5; clicked => { root.page = 5; } }
                 NavItem { text: "Statistics"; icon: "\u{f080}"; selected: root.page == 3; clicked => { root.page = 3; root.show-statistics(); } }
                 NavItem { text: "Settings"; icon: "\u{f013}"; selected: root.page == 2; clicked => { root.page = 2; } }
                 Text { text: "Version " + root.version; color: Theme.text-3; font-size: Theme.text-xs; x: 14px; }
@@ -813,6 +855,48 @@ export component MainWindow inherits Window {
                     set-text(i, t) => { root.setting-text(i, t); }
                     set-choice(i, c) => { root.setting-choice(i, c); }
                     action(i) => { root.setting-action(i); }
+                }
+                if root.page == 4: GrabberPage {
+                    vertical-stretch: 1;
+                    projects: root.g-projects;
+                    found: root.g-found;
+                    running: root.g-running;
+                    status: root.g-status;
+                    summary: root.g-summary;
+                    url <=> root.g-url;
+                    depth <=> root.g-depth;
+                    scope <=> root.g-scope;
+                    extensions <=> root.g-extensions;
+                    embedded <=> root.g-embedded;
+                    folder <=> root.g-folder;
+                    keep-structure <=> root.g-keep;
+                    project <=> root.g-project;
+                    start => { root.g-start(); }
+                    stop => { root.g-stop(); }
+                    open-project(n) => { root.g-open-project(n); }
+                    delete-project => { root.g-delete-project(); }
+                    toggle(i, b) => { root.g-toggle(i, b); }
+                    all(b) => { root.g-all(b); }
+                    download(now) => { root.g-download(now); }
+                    browse => { root.g-browse(); }
+                }
+                if root.page == 5: ToolsPage {
+                    vertical-stretch: 1;
+                    files: root.t-files;
+                    jobs: root.t-jobs;
+                    targets: root.t-targets;
+                    mode <=> root.t-mode;
+                    target <=> root.t-target;
+                    high-quality <=> root.t-high;
+                    preset <=> root.t-preset;
+                    custom-mb <=> root.t-custom-mb;
+                    add-files => { root.t-add-files(); }
+                    clear-files => { root.t-clear-files(); }
+                    run => { root.t-run(); }
+                    cancel-job(id) => { root.t-cancel-job(id); }
+                    reveal-job(id) => { root.t-reveal-job(id); }
+                    clear-jobs => { root.t-clear-jobs(); }
+                    mode-changed => { root.t-mode-changed(); }
                 }
                 if root.page == 3: StatisticsPage {
                 vertical-stretch: 1;
