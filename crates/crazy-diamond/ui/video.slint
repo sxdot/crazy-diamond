@@ -8,6 +8,7 @@ export struct VideoChoice {
 }
 
 export component VideoWindow inherits Window {
+    default-font-family: "Noto Sans";
     title: "Download video · Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 560px;
@@ -31,7 +32,7 @@ export component VideoWindow inherits Window {
     VerticalLayout {
         padding: 20px;
         spacing: 10px;
-        Text { text: root.video-title != "" ? root.video-title : "Download video"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; overflow: elide; }
+        Text { text: root.video-title != "" ? root.video-title : "Download video"; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; overflow: elide; }
         Text { text: root.page-url; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
 
         Caption { text: "QUALITY"; }

@@ -3,6 +3,7 @@ import { Theme, PButton, Caption } from "theme.slint";
 
 // "Download file" dialog: opened for links added here and links the browser sends.
 export component CaptureWindow inherits Window {
+    default-font-family: "Noto Sans";
     title: "Download file · Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 560px;
@@ -30,7 +31,7 @@ export component CaptureWindow inherits Window {
     VerticalLayout {
         padding: 20px;
         spacing: 10px;
-        Text { text: "Download file"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; }
+        Text { text: "Download file"; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; }
         Text { text: root.url; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
 
         Caption { text: "FILE NAME"; }

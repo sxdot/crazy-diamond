@@ -1,3 +1,7 @@
+// Bundled so Linux and Windows draw text the same (SIL Open Font License, see fonts/).
+import "fonts/NotoSans-Regular.ttf";
+import "fonts/NotoSans-Medium.ttf";
+import "fonts/NotoSans-Bold.ttf";
 import { LineEdit, ListView, SpinBox, CheckBox, ScrollView } from "std-widgets.slint";
 import { Theme, PButton, PProgress, Card, Caption, NavItem } from "theme.slint";
 import { CaptureWindow } from "capture.slint";
@@ -148,7 +152,7 @@ component QueuesPage inherits VerticalLayout {
     callback set-queue-max(string, int);
 
     spacing: 12px;
-    Text { text: "Queues"; color: Theme.text; font-size: Theme.text-xl; font-weight: 600; }
+    Text { text: "Queues"; color: Theme.text; font-size: Theme.text-xl; font-weight: 700; }
     Text {
         text: "A queue runs its downloads a few at a time. Downloads you start yourself use the main queue.";
         color: Theme.text-2;
@@ -221,7 +225,7 @@ component SettingsPage inherits ScrollView {
     VerticalLayout {
         spacing: 14px;
         padding-right: 12px;
-        Text { text: "Settings"; color: Theme.text; font-size: Theme.text-xl; font-weight: 600; }
+        Text { text: "Settings"; color: Theme.text; font-size: Theme.text-xl; font-weight: 700; }
 
         Card {
             VerticalLayout {
@@ -289,6 +293,7 @@ component SettingsPage inherits ScrollView {
 }
 
 export component MainWindow inherits Window {
+    default-font-family: "Noto Sans";
     title: "Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 1100px;
@@ -347,7 +352,7 @@ export component MainWindow inherits Window {
                         width: 26px;
                         height: 26px;
                     }
-                    Text { text: "Crazy Diamond"; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; vertical-alignment: center; }
+                    Text { text: "Crazy Diamond"; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; vertical-alignment: center; }
                 }
                 NavItem { text: "Downloads"; selected: root.page == 0; clicked => { root.page = 0; } }
                 NavItem { text: "Queues"; selected: root.page == 1; clicked => { root.page = 1; } }

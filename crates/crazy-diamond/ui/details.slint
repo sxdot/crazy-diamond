@@ -13,10 +13,11 @@ component Stat inherits VerticalLayout {
     in property <string> value;
     spacing: 2px;
     Caption { text: root.label; }
-    Text { text: root.value; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; }
+    Text { text: root.value; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; }
 }
 
 export component DetailsWindow inherits Window {
+    default-font-family: "Noto Sans";
     title: "Details · Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 640px;
@@ -52,7 +53,7 @@ export component DetailsWindow inherits Window {
     VerticalLayout {
         padding: 20px;
         spacing: 12px;
-        Text { text: root.name; color: Theme.text; font-size: Theme.text-lg; font-weight: 600; overflow: elide; }
+        Text { text: root.name; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; overflow: elide; }
         Text { text: root.url; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
 
         HorizontalLayout {
