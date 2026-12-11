@@ -21,16 +21,17 @@ use crate::{CaptureWindow, DetailsWindow, MainWindow, Segment, VideoChoice, Vide
 pub fn wire_main(main: &MainWindow) {
     main.on_add_url(|text| {
         let a = app();
-        let mut added = 0;
-        for url in text.split_whitespace() {
-            // Opens the "Download file" window through CaptureRequested (or adds it directly
-            // when the user turned that window off).
-            a.core.capture(NewItem { url: url.to_string(), ..NewItem::default() }, Default::default());
-            added += 1;
+        let links: Vec<&str> = text.split_whitespace().collect();
+        if links.len() > 1 {
+            return crate::lists::batch_from_text(&text);
         }
-        if added > 1 {
-            a.main.set_message(format!("Added {added} links").into());
+        let Some(url) = links.first() else { return };
+        if url.starts_with("magnet:") || url.to_ascii_lowercase().ends_with(".torrent") {
+            return crate::lists::open_torrent(url);
         }
+        // Opens the "Download file" window through CaptureRequested (or adds it directly when
+        // the user turned that window off).
+        a.core.capture(NewItem { url: url.to_string(), ..NewItem::default() }, Default::default());
     });
     main.on_add_video(|text| {
         let a = app();

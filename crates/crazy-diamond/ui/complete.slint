@@ -1,0 +1,57 @@
+import { CheckBox } from "std-widgets.slint";
+import { Theme, PButton } from "theme.slint";
+
+// "Download complete": opens when a download finishes (Settings › General).
+export component CompleteWindow inherits Window {
+    default-font-family: Theme.ui-font;
+    title: "Download complete · Crazy Diamond";
+    icon: @image-url("icon.svg");
+    preferred-width: 520px;
+    max-height: 260px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <string> name;
+    in property <string> path;
+    in property <string> info;
+    in property <bool> is-zip;
+    in-out property <bool> dont-show;
+
+    callback open();
+    callback reveal();
+    callback extract();
+    callback copy-path();
+    callback close();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: "\u{f058}"; color: Theme.success; font-size: 26px; vertical-alignment: center; }
+            VerticalLayout {
+                alignment: LayoutAlignment.center;
+                Text { text: root.name; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; overflow: elide; }
+                Text { text: root.info; color: Theme.text-3; font-size: Theme.text-sm; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: root.path; color: Theme.text-2; font-size: Theme.text-sm; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+            PButton { text: "\u{f0c5}"; tip: "Copy path"; height: 26px; clicked => { root.copy-path(); } }
+        }
+        if root.is-zip: HorizontalLayout {
+            alignment: LayoutAlignment.start;
+            PButton { text: "\u{f1c6}  Extract here"; clicked => { root.extract(); } }
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 8px;
+            CheckBox { text: "Don't show again"; checked <=> root.dont-show; }
+            Rectangle { horizontal-stretch: 1; }
+            PButton { text: "Close"; clicked => { root.close(); } }
+            PButton { text: "\u{f07c}  Open folder"; clicked => { root.reveal(); } }
+            PButton { text: "Open"; primary: true; clicked => { root.open(); } }
+        }
+    }
+}

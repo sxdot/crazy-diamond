@@ -1,0 +1,136 @@
+import { LineEdit, ListView, CheckBox, ComboBox } from "std-widgets.slint";
+import { Theme, PButton, Caption, Card } from "theme.slint";
+
+// One link or file to pick in the batch and torrent windows.
+export struct PickRow {
+    checked: bool,
+    name: string,
+    detail: string,
+}
+
+component PickList inherits Card {
+    in property <[PickRow]> rows;
+    callback toggle(int, bool);
+    ListView {
+        for r[i] in root.rows: HorizontalLayout {
+            height: 40px;
+            padding-left: 10px;
+            padding-right: 12px;
+            spacing: 8px;
+            CheckBox { checked: r.checked; toggled => { root.toggle(i, self.checked); } }
+            Text { text: r.name; color: Theme.text; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+            Text { text: r.detail; color: Theme.text-3; font-family: Theme.mono-font; font-size: Theme.text-sm; vertical-alignment: center; }
+        }
+    }
+}
+
+// Several links at once: from the browser ("Download all links"), the clipboard, a pattern.
+export component BatchWindow inherits Window {
+    default-font-family: Theme.ui-font;
+    title: "Download links · Crazy Diamond";
+    icon: @image-url("icon.svg");
+    preferred-width: 720px;
+    preferred-height: 560px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <string> heading;
+    in property <[PickRow]> rows;
+    in property <string> summary;
+    in property <[string]> queues;
+    in-out property <string> filter;
+    in-out property <string> folder;
+    in-out property <int> queue: 0;
+
+    callback toggle(int, bool);
+    callback all(bool);
+    callback filter-changed(string);
+    callback start();
+    callback later();
+    callback to-queue();
+    callback cancel();
+    callback browse();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Text { text: root.heading; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; overflow: elide; }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { placeholder-text: "Filter (name or address)"; text <=> root.filter; edited(t) => { root.filter-changed(t); } }
+            PButton { text: "Select all"; clicked => { root.all(true); } }
+            PButton { text: "Select none"; clicked => { root.all(false); } }
+        }
+        PickList { vertical-stretch: 1; rows: root.rows; toggle(i, b) => { root.toggle(i, b); } }
+        Text { text: root.summary; color: Theme.text-2; }
+        Caption { text: "SAVE TO (EMPTY = EACH CATEGORY'S FOLDER)"; }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { text <=> root.folder; }
+            PButton { text: "Browse…"; clicked => { root.browse(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            padding-top: 6px;
+            ComboBox { width: 160px; model: root.queues; current-index <=> root.queue; }
+            PButton { text: "Add to queue"; clicked => { root.to-queue(); } }
+            Rectangle { horizontal-stretch: 1; }
+            PButton { text: "Cancel"; clicked => { root.cancel(); } }
+            PButton { text: "Download later"; clicked => { root.later(); } }
+            PButton { text: "Start downloads"; primary: true; clicked => { root.start(); } }
+        }
+    }
+}
+
+// A magnet link or .torrent file: pick its files.
+export component TorrentWindow inherits Window {
+    default-font-family: Theme.ui-font;
+    title: "Add torrent · Crazy Diamond";
+    icon: @image-url("icon.svg");
+    preferred-width: 720px;
+    preferred-height: 560px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <string> name;
+    in property <bool> loading;
+    in property <string> info;
+    in property <[PickRow]> rows;
+    in property <string> summary;
+    in-out property <string> folder;
+
+    callback toggle(int, bool);
+    callback all(bool);
+    callback start();
+    callback later();
+    callback cancel();
+    callback browse();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Text { text: root.loading ? "Getting the torrent's file list…" : root.name; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; overflow: elide; }
+        if root.info != "": Text { text: root.info; color: Theme.danger; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: root.summary; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 1; }
+            PButton { text: "Select all"; active: !root.loading; clicked => { root.all(true); } }
+            PButton { text: "Select none"; active: !root.loading; clicked => { root.all(false); } }
+        }
+        PickList { vertical-stretch: 1; rows: root.rows; toggle(i, b) => { root.toggle(i, b); } }
+        Caption { text: "SAVE TO"; }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { text <=> root.folder; }
+            PButton { text: "Browse…"; clicked => { root.browse(); } }
+        }
+        HorizontalLayout {
+            alignment: LayoutAlignment.end;
+            spacing: 8px;
+            padding-top: 6px;
+            PButton { text: "Cancel"; clicked => { root.cancel(); } }
+            PButton { text: "Download later"; active: !root.loading; clicked => { root.later(); } }
+            PButton { text: "Start download"; primary: true; active: !root.loading; clicked => { root.start(); } }
+        }
+    }
+}

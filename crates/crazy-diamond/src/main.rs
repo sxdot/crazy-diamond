@@ -12,6 +12,8 @@ mod browser;
 mod pages;
 mod rows;
 mod settings_page;
+mod sound;
+mod lists;
 mod statistics;
 mod tray;
 mod windows;
@@ -21,6 +23,7 @@ use std::time::Duration;
 use anyhow::Result;
 use prism_core::events::CoreEvent;
 use prism_core::manager::{Core, CoreOptions};
+use prism_core::model::Status;
 use slint::{ComponentHandle, ModelRc, SharedString};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -137,7 +140,17 @@ fn apply_inner(event: CoreEvent) {
     match event {
         CoreEvent::CategoriesChanged(cats) => a.list.set_categories(&cats),
         CoreEvent::ItemsAdded(items) => items.iter().for_each(|i| a.list.upsert(i)),
-        CoreEvent::ItemUpdated(item) => a.list.upsert(&item),
+        CoreEvent::ItemUpdated(item) => {
+            // A download that just started: the progress window, when the user has it on.
+            let was_active = a.list.item(&item.id).is_some_and(|i| i.status.is_active());
+            if !was_active && matches!(item.status, Status::Connecting | Status::Downloading) {
+                let g = a.core.settings().general;
+                if g.show_progress_window && !(g.progress_window_in_background_only && lists::main_in_view()) {
+                    windows::open_details(item.id.clone());
+                }
+            }
+            a.list.upsert(&item);
+        }
         CoreEvent::ItemsRemoved(ids) => ids.iter().for_each(|id| a.list.remove(id)),
         CoreEvent::Progress(batch) => batch.iter().for_each(|p| a.list.progress(p)),
         CoreEvent::QueuesChanged(qs) => pages::load_queues(&qs),
@@ -149,6 +162,7 @@ fn apply_inner(event: CoreEvent) {
             a.list.upsert(&item);
             a.main.set_message(format!("Finished {}", item.file_name).into());
             app::notify("Download finished", &item.file_name);
+            lists::completed(&item);
         }
         CoreEvent::Failed(item) => {
             let why = item.error.clone().unwrap_or_default();
@@ -159,6 +173,59 @@ fn apply_inner(event: CoreEvent) {
         CoreEvent::QueueFinished { name, .. } => {
             a.main.set_message(format!("Queue {name} finished").into());
         }
+        CoreEvent::BatchRequested(info) => lists::open_batch(info),
+        CoreEvent::OpenTorrent { source } => lists::open_torrent(&source),
+        CoreEvent::PlaySound { kind } => {
+            let s = a.core.settings().sounds;
+            if s.enabled {
+                let custom = s.custom_file(&kind, &s.complete_sound).map(std::path::PathBuf::from);
+                sound::play(&kind, &s.complete_sound, s.volume, custom);
+            }
+        }
+        CoreEvent::Notify { title, body } => app::notify(&title, &body),
+        CoreEvent::LeftToBrowser { host } => {
+            a.main.set_message(format!("{host} only lets the browser download this file; it carries on there").into());
+        }
+        CoreEvent::ClipboardUrls(urls) => clipboard_urls(urls),
+        CoreEvent::PostActionPending { action, seconds } => actions::post_action_pending(&action, seconds),
+        CoreEvent::ShowMain => app::show_main(),
+        CoreEvent::ExitRequested => {
+            let _ = slint::quit_event_loop();
+        }
         _ => {}
+    }
+}
+
+/// Links copied to the clipboard, with the clipboard watcher on.
+fn clipboard_urls(urls: Vec<String>) {
+    let a = app();
+    let settings = a.core.settings();
+    if !settings.clipboard.monitor || urls.is_empty() {
+        return;
+    }
+    if !settings.clipboard.ask {
+        // Quietly into the list, with a notification instead of a window.
+        match a.core.add_copied_links(&urls) {
+            Ok(items) if !items.is_empty() => {
+                let mut names: Vec<&str> = items.iter().take(3).map(|i| i.file_name.as_str()).collect();
+                if items.len() > 3 {
+                    names.push("…");
+                }
+                app::notify("Added to the list", &names.join("\n"));
+            }
+            Ok(_) => {}
+            Err(e) => tracing::error!("could not add the copied links: {e:#}"),
+        }
+    } else if urls.len() == 1 {
+        a.core.capture(
+            prism_core::manager::NewItem { url: urls[0].clone(), ..Default::default() },
+            prism_core::events::CaptureSource::Clipboard,
+        );
+    } else {
+        let entries = urls
+            .into_iter()
+            .map(|url| prism_core::events::BatchEntry { url, ..Default::default() })
+            .collect();
+        a.core.open_batch("Links from clipboard".into(), None, entries);
     }
 }

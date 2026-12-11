@@ -12,6 +12,11 @@ pub fn run(action: &str) {
     let core = a.core.clone();
     match action {
         "connect-browsers" => crate::browser::connect(),
+        "test-sound" => {
+            let s = core.settings().sounds;
+            let custom = s.custom_file("complete", &s.complete_sound).map(std::path::PathBuf::from);
+            crate::sound::play("complete", &s.complete_sound, s.volume, custom);
+        }
         "update-ytdlp" => {
             a.main.set_message("Updating yt-dlp…".into());
             a.rt.spawn(async move {

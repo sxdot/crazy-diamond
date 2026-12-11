@@ -11,8 +11,10 @@ import { Theme, PButton, PProgress, Card, Caption, NavItem, Modal, Field } from 
 import { CaptureWindow } from "capture.slint";
 import { DetailsWindow, Segment } from "details.slint";
 import { VideoWindow, VideoChoice } from "video.slint";
+import { BatchWindow, TorrentWindow, PickRow, CompleteWindow } from "batch.slint";
+import { CompleteWindow } from "complete.slint";
 
-export { Theme, CaptureWindow, DetailsWindow, Segment, VideoWindow, VideoChoice }
+export { Theme, CaptureWindow, DetailsWindow, Segment, VideoWindow, VideoChoice, BatchWindow, TorrentWindow, PickRow, CompleteWindow }
 
 export struct Row {
     id: string,
@@ -179,6 +181,8 @@ component DownloadsPage inherits VerticalLayout {
     in-out property <string> search;
     callback add-url(string);
     callback add-video(string);
+    callback open-batch();
+    callback open-torrent();
     callback row-click(string, bool, bool);
     callback row-activate(string);
     callback start(string);
@@ -210,6 +214,8 @@ component DownloadsPage inherits VerticalLayout {
             active: url.text != "";
             clicked => { root.add-video(url.text); url.text = ""; }
         }
+        PButton { text: "\u{f0c5}  Batch…"; tip: "Download many links or a numbered pattern"; clicked => { root.open-batch(); } }
+        PButton { text: "\u{f0e8}  Torrent…"; tip: "Open a .torrent file"; clicked => { root.open-torrent(); } }
     }
     HorizontalLayout {
         spacing: 6px;
@@ -593,6 +599,7 @@ export component MainWindow inherits Window {
     in property <string> d-text;
     in-out property <bool> d-with-files;
     in property <bool> d-permanent;
+    in-out property <string> batch-text;
     in-out property <string> p-name;
     in-out property <string> p-folder;
     in-out property <string> p-url;
@@ -630,6 +637,9 @@ export component MainWindow inherits Window {
 
     callback add-url(string);
     callback add-video(string);
+    callback open-torrent();
+    callback batch-from-text(string);
+    callback cancel-post-action();
     callback set-view(string);
     callback row-click(string, bool, bool);
     callback row-activate(string);
@@ -767,6 +777,8 @@ export component MainWindow inherits Window {
                     search <=> root.search;
                     add-url(u) => { root.add-url(u); }
                     add-video(u) => { root.add-video(u); }
+                    open-batch => { root.batch-text = ""; root.dialog = "batch"; }
+                    open-torrent => { root.open-torrent(); }
                     row-click(id, c, s) => { root.row-click(id, c, s); }
                     row-activate(id) => { root.row-activate(id); }
                     start(id) => { root.start(id); }
@@ -984,6 +996,36 @@ export component MainWindow inherits Window {
             spacing: 8px;
             PButton { text: "Cancel"; clicked => { root.dialog = ""; } }
             PButton { text: "Save"; primary: true; active: root.q-name != ""; clicked => { root.dialog-ok(); } }
+        }
+    }
+
+    if root.dialog == "batch": Modal {
+        title: "Batch download";
+        card-width: 620px;
+        dismiss => { root.dialog = ""; }
+        Text {
+            text: "Paste links (one per line), or one address with a numbered part in brackets, like https://example.com/photos/img[001-120].jpg or …/part[a-f].zip.";
+            color: Theme.text-2;
+            wrap: word-wrap;
+        }
+        TextEdit { height: 160px; text <=> root.batch-text; wrap: no-wrap; }
+        HorizontalLayout {
+            alignment: LayoutAlignment.end;
+            spacing: 8px;
+            PButton { text: "Cancel"; clicked => { root.dialog = ""; } }
+            PButton { text: "Next"; primary: true; active: root.batch-text != ""; clicked => { root.dialog = ""; root.batch-from-text(root.batch-text); } }
+        }
+    }
+
+    if root.dialog == "post-action": Modal {
+        title: "Queue finished";
+        dismiss => {}
+        Text { text: root.d-text; color: Theme.text-2; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: LayoutAlignment.end;
+            spacing: 8px;
+            PButton { text: "OK"; clicked => { root.dialog = ""; } }
+            PButton { text: "Don't do it"; primary: true; clicked => { root.dialog = ""; root.cancel-post-action(); } }
         }
     }
 }

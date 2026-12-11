@@ -125,6 +125,12 @@ pub fn wire(main: &MainWindow) {
         }
     });
     main.on_new_category(|| open_category(None));
+    main.on_open_torrent(crate::lists::pick_torrent_file);
+    main.on_batch_from_text(|t| crate::lists::batch_from_text(&t));
+    main.on_cancel_post_action(|| {
+        app().core.cancel_post_action();
+        say("Cancelled");
+    });
     main.on_dialog_ok(dialog_ok);
     main.on_dialog_browse(|| {
         let a = app();
@@ -436,7 +442,7 @@ fn redownload(ids: &[String]) {
     }
 }
 
-fn copy_text(text: String, done: &'static str) {
+pub fn copy_text(text: String, done: &'static str) {
     // arboard talks to the display server; keep it off the UI thread.
     std::thread::spawn(move || {
         let result = arboard::Clipboard::new().and_then(|mut c| c.set_text(text));
@@ -492,4 +498,24 @@ pub fn reveal(item: &DownloadItem) {
         }
     }
     open_folder(&item.save_dir);
+}
+
+/// A queue's "when finished" action is about to run: say so, with a way to stop it.
+pub fn post_action_pending(action: &prism_core::model::PostAction, seconds: u32) {
+    use prism_core::model::PostAction;
+    let what = match action {
+        PostAction::Exit => "Crazy Diamond quits",
+        PostAction::Sleep => "The computer goes to sleep",
+        PostAction::Hibernate => "The computer hibernates",
+        PostAction::Shutdown => "The computer shuts down",
+        PostAction::Lock => "The screen locks",
+        PostAction::Command(_) => "The command runs",
+        PostAction::Sound | PostAction::None => return,
+    };
+    let m = &app().main;
+    m.set_d_text(format!("{what} in {seconds} seconds, because the queue finished.").into());
+    crate::app::notify("Queue finished", &format!("{what} in {seconds} seconds"));
+    set_pending(Pending::None);
+    m.set_dialog("post-action".into());
+    crate::app::show_main();
 }
