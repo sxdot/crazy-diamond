@@ -1,5 +1,13 @@
-import { LineEdit } from "std-widgets.slint";
-import { Theme, PButton, Caption } from "theme.slint";
+import { LineEdit, ListView } from "std-widgets.slint";
+import { Theme, PButton, Caption, Card } from "theme.slint";
+
+// A file inside a ZIP that is not downloaded yet.
+export struct ZipRow {
+    index: int,
+    path: string,
+    size: string,
+    can-get: bool,
+}
 
 // "Download file" dialog: opened for links added here and links the browser sends.
 export component CaptureWindow inherits Window {
@@ -7,7 +15,7 @@ export component CaptureWindow inherits Window {
     title: "Download file · Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 560px;
-    max-height: 420px;
+    max-height: root.zip-open ? 720px : 420px;
     background: Theme.base;
     default-font-size: 13px;
 
@@ -27,6 +35,14 @@ export component CaptureWindow inherits Window {
     callback cancel();
     callback browse();
     callback retry-auth();
+    // Look inside a ZIP before downloading it, and take single files out of it.
+    in property <bool> is-zip;
+    in property <bool> zip-open;
+    in property <bool> zip-loading;
+    in property <string> zip-info;
+    in property <[ZipRow]> zip-files;
+    callback look-inside();
+    callback get-file(int);
 
     VerticalLayout {
         padding: 20px;
@@ -66,6 +82,30 @@ export component CaptureWindow inherits Window {
             if root.exists: Text { text: "A file with this name is already there; a new name will be used."; color: Theme.warning; font-size: Theme.text-sm; }
         }
         if root.info != "": Text { text: root.info; color: Theme.danger; wrap: word-wrap; font-size: Theme.text-sm; }
+
+        if root.is-zip && !root.zip-open: HorizontalLayout {
+            alignment: LayoutAlignment.start;
+            PButton { text: "\u{f1c6}  Look inside the ZIP"; clicked => { root.look-inside(); } }
+        }
+        if root.zip-open: VerticalLayout {
+            spacing: 6px;
+            Caption { text: root.zip-loading ? "READING THE ZIP…" : "INSIDE THE ZIP (" + root.zip-files.length + " FILES)"; }
+            if root.zip-info != "": Text { text: root.zip-info; color: Theme.text-2; wrap: word-wrap; font-size: Theme.text-sm; }
+            Card {
+                height: 220px;
+                ListView {
+                    for f in root.zip-files: HorizontalLayout {
+                        height: 32px;
+                        padding-left: 10px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        Text { text: f.path; color: Theme.text-2; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; font-size: Theme.text-sm; }
+                        Text { text: f.size; color: Theme.text-3; font-family: Theme.mono-font; font-size: Theme.text-sm; vertical-alignment: center; }
+                        if f.can-get: PButton { text: "Get"; height: 24px; tip: "Download just this file into the folder above"; clicked => { root.get-file(f.index); } }
+                    }
+                }
+            }
+        }
 
         // Soaks up extra height so the fields stay packed and the buttons sit at the bottom.
         Rectangle { vertical-stretch: 1; }

@@ -8,14 +8,16 @@ import "fonts/JetBrainsMonoNerdFont-Medium.ttf";
 import "fonts/JetBrainsMonoNerdFont-Bold.ttf";
 import { LineEdit, ListView, SpinBox, CheckBox, ScrollView, ComboBox, TextEdit } from "std-widgets.slint";
 import { Theme, PButton, PProgress, Card, Caption, NavItem, Modal, Field } from "theme.slint";
-import { CaptureWindow } from "capture.slint";
-import { DetailsWindow, Segment } from "details.slint";
+import { CaptureWindow, ZipRow } from "capture.slint";
+import { DetailsWindow, Segment, PeerRow, PeerRow } from "details.slint";
 import { VideoWindow, VideoChoice } from "video.slint";
 import { BatchWindow, TorrentWindow, PickRow } from "batch.slint";
 import { CompleteWindow } from "complete.slint";
 import { GrabberPage, ToolsPage, JobRow } from "tools.slint";
+import { ModelWindow } from "model.slint";
+import { MiniWindow } from "mini.slint";
 
-export { Theme, CaptureWindow, DetailsWindow, Segment, VideoWindow, VideoChoice, BatchWindow, TorrentWindow, PickRow, CompleteWindow, JobRow }
+export { Theme, CaptureWindow, ZipRow, DetailsWindow, Segment, PeerRow, VideoWindow, VideoChoice, BatchWindow, TorrentWindow, PickRow, CompleteWindow, JobRow, ModelWindow, MiniWindow }
 
 export struct Row {
     id: string,
@@ -696,6 +698,8 @@ export component MainWindow inherits Window {
     callback dialog-browse();
     callback dialog-delete-category();
     callback show-statistics();
+    callback open-models();
+    callback toggle-mini();
     callback g-start();
     callback g-stop();
     callback g-open-project(int);
@@ -796,6 +800,7 @@ export component MainWindow inherits Window {
                 Rectangle { height: 1px; background: Theme.border-subtle; }
                 NavItem { text: "Website grabber"; icon: "\u{f0ac}"; selected: root.page == 4; clicked => { root.page = 4; } }
                 NavItem { text: "Media tools"; icon: "\u{f0ad}"; selected: root.page == 5; clicked => { root.page = 5; } }
+                NavItem { text: "Hugging Face models"; icon: "\u{f1b2}"; clicked => { root.open-models(); } }
                 NavItem { text: "Statistics"; icon: "\u{f080}"; selected: root.page == 3; clicked => { root.page = 3; root.show-statistics(); } }
                 NavItem { text: "Settings"; icon: "\u{f013}"; selected: root.page == 2; clicked => { root.page = 2; } }
                 Text { text: "Version " + root.version; color: Theme.text-3; font-size: Theme.text-xs; x: 14px; }
@@ -922,6 +927,7 @@ export component MainWindow inherits Window {
                     Text { text: root.message; color: Theme.text-3; font-size: Theme.text-sm; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                     if root.s-limiter-on: Text { text: "\u{f0e4} " + root.s-speed-limit-kb + " KB/s"; color: Theme.warning; font-size: Theme.text-sm; vertical-alignment: center; }
                     Text { text: root.free-space; font-family: Theme.mono-font; color: Theme.text-3; font-size: Theme.text-sm; vertical-alignment: center; }
+                    PButton { text: "\u{f2d2}"; tip: "Mini window"; height: 22px; y: 3px; clicked => { root.toggle-mini(); } }
                 }
             }
         }

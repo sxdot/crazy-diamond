@@ -1,0 +1,101 @@
+import { LineEdit, ListView, CheckBox } from "std-widgets.slint";
+import { Theme, PButton, Caption, Card } from "theme.slint";
+import { PickRow } from "batch.slint";
+
+// Hugging Face: search for a model or paste its link, then pick its files.
+export component ModelWindow inherits Window {
+    default-font-family: Theme.ui-font;
+    title: "Hugging Face models · Crazy Diamond";
+    icon: @image-url("icon.svg");
+    preferred-width: 760px;
+    preferred-height: 600px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in-out property <string> query;
+    in property <bool> busy;
+    in property <string> info;
+    // Search results (name, detail), shown until a model is opened.
+    in property <[PickRow]> hits;
+    in property <string> model-name;
+    in property <string> model-info;
+    in property <[PickRow]> files;
+    in property <string> summary;
+    in-out property <string> folder;
+
+    callback search();
+    callback open-hit(int);
+    callback back();
+    callback toggle(int, bool);
+    callback download();
+    callback browse();
+    callback cancel();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { placeholder-text: "Search models, or paste a huggingface.co link"; text <=> root.query; accepted => { root.search(); } }
+            PButton { text: "\u{f002}  Search"; primary: true; active: root.query != "" && !root.busy; clicked => { root.search(); } }
+        }
+        if root.busy: Text { text: "Asking Hugging Face…"; color: Theme.accent; }
+        if root.info != "": Text { text: root.info; color: Theme.danger; wrap: word-wrap; }
+        if root.model-name == "": Card {
+            vertical-stretch: 1;
+            ListView {
+                for h[i] in root.hits: Rectangle {
+                    height: 44px;
+                    background: t.has-hover ? Theme.hover : transparent;
+                    t := TouchArea { mouse-cursor: pointer; clicked => { root.open-hit(i); } }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text { text: h.name; color: Theme.text; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                        Text { text: h.detail; color: Theme.text-3; font-size: Theme.text-sm; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+        if root.model-name != "": VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                PButton { text: "\u{f060}"; tip: "Back to results"; clicked => { root.back(); } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: root.model-name; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; overflow: elide; }
+                    Text { text: root.model-info; color: Theme.text-3; font-size: Theme.text-sm; }
+                }
+            }
+            Text { text: root.summary; color: Theme.text-2; }
+            Card {
+                vertical-stretch: 1;
+                ListView {
+                    for r[i] in root.files: HorizontalLayout {
+                        height: 36px;
+                        padding-left: 10px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        CheckBox { checked: r.checked; toggled => { root.toggle(i, self.checked); } }
+                        Text { text: r.name; color: Theme.text; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                        Text { text: r.detail; color: Theme.text-3; font-family: Theme.mono-font; font-size: Theme.text-sm; vertical-alignment: center; }
+                    }
+                }
+            }
+            Caption { text: "SAVE TO"; }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit { text <=> root.folder; }
+                PButton { text: "Browse…"; clicked => { root.browse(); } }
+            }
+        }
+        HorizontalLayout {
+            alignment: LayoutAlignment.end;
+            spacing: 8px;
+            PButton { text: "Close"; clicked => { root.cancel(); } }
+            if root.model-name != "": PButton { text: "Download"; primary: true; clicked => { root.download(); } }
+        }
+    }
+}

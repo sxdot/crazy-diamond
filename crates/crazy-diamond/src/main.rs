@@ -16,6 +16,8 @@ mod sound;
 mod lists;
 mod grab;
 mod media_tools;
+mod models;
+mod mini;
 mod statistics;
 mod tray;
 mod windows;
@@ -68,6 +70,8 @@ fn main() -> Result<()> {
     statistics::wire(&state.main);
     grab::wire(&state.main);
     media_tools::wire(&state.main);
+    state.main.on_open_models(|| models::open(""));
+    state.main.on_toggle_mini(mini::toggle);
     // Open on the list the user picked.
     if boot.settings.appearance.start_view == "unfinished" {
         state.main.invoke_set_view("unfinished".into());
@@ -131,6 +135,7 @@ fn status_bar() {
         .map(|b| format!("{} free", rows::bytes(b)))
         .unwrap_or_default();
     a.main.set_free_space(free.into());
+    mini::update(&text, active);
 }
 
 /// Apply one core event on the UI thread.
@@ -180,6 +185,7 @@ fn apply_inner(event: CoreEvent) {
         CoreEvent::BatchRequested(info) => lists::open_batch(info),
         CoreEvent::Grabber { project_id, event } => grab::event(&project_id, event),
         CoreEvent::MediaJob(_) => media_tools::refresh_jobs(),
+        CoreEvent::OpenModel { source } => models::open(&source),
         CoreEvent::OpenTorrent { source } => lists::open_torrent(&source),
         CoreEvent::PlaySound { kind } => {
             let s = a.core.settings().sounds;
