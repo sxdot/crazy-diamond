@@ -70,7 +70,7 @@ export component CaptureWindow inherits Window {
         // Soaks up extra height so the fields stay packed and the buttons sit at the bottom.
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
-            alignment: end;
+            alignment: LayoutAlignment.end;
             spacing: 8px;
             padding-top: 6px;
             PButton { text: "Cancel"; clicked => { root.cancel(); } }

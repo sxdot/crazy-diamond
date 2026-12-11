@@ -115,7 +115,7 @@ export component DetailsWindow inherits Window {
         Text { text: "Saved in " + root.folder; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
 
         HorizontalLayout {
-            alignment: end;
+            alignment: LayoutAlignment.end;
             spacing: 8px;
             PButton { text: "Open folder"; clicked => { root.open-folder(); } }
             if root.can-start: PButton { text: "Resume"; primary: true; clicked => { root.start(); } }

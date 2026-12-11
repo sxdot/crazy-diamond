@@ -6,9 +6,13 @@
 
 mod actions;
 mod app;
+mod autostart;
+mod backup;
 mod browser;
 mod pages;
 mod rows;
+mod settings_page;
+mod statistics;
 mod tray;
 mod windows;
 
@@ -49,11 +53,18 @@ fn main() -> Result<()> {
     state.main.set_side_queues(ModelRc::from(state.list.side_queues.clone()));
     state.main.set_queues(ModelRc::from(state.queues.clone()));
     pages::load_queues(&boot.queues);
+    settings_page::wire(&state.main);
+    settings_page::show_section(0);
     pages::load_settings(&boot.settings);
     browser::refresh_status();
     pages::wire(&state.main);
     windows::wire_main(&state.main);
     actions::wire(&state.main);
+    statistics::wire(&state.main);
+    // Open on the list the user picked.
+    if boot.settings.appearance.start_view == "unfinished" {
+        state.main.invoke_set_view("unfinished".into());
+    }
 
     // Browser requests that arrived before the window existed.
     for c in boot.captures {

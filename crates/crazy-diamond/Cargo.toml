@@ -23,6 +23,7 @@ tracing-subscriber = { workspace = true }
 rfd = { version = "0.15", default-features = false, features = ["tokio"] }
 notify-rust = "4"
 url = { workspace = true }
+chrono = { workspace = true }
 arboard = { version = "3.6", default-features = false }
 
 # Linux: Qt look, the desktop's file chooser (portal) and a StatusNotifierItem tray.

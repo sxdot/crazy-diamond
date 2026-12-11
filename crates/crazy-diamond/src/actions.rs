@@ -21,6 +21,7 @@ enum Pending {
     RefreshUrl(String),
     SpeedLimit(Vec<String>),
     Category,
+    Queue,
 }
 
 thread_local! {
@@ -364,6 +365,7 @@ fn dialog_ok() {
                 }
             }
         }
+        Pending::Queue => crate::pages::save_queue(),
         Pending::Category => {
             let id = m.get_c_id().to_string();
             let mut cat = a.list.categories().into_iter().find(|c| c.id == id).unwrap_or_default();
@@ -382,6 +384,11 @@ fn dialog_ok() {
             }
         }
     }
+}
+
+pub fn open_queue_dialog() {
+    set_pending(Pending::Queue);
+    app().main.set_dialog("queue".into());
 }
 
 fn open_category(cat: Option<Category>) {
