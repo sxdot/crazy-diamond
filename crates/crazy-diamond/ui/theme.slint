@@ -1,6 +1,9 @@
 // Prism's dark design tokens (app/src/design/tokens.css upstream), as a Slint global.
 
 export global Theme {
+    // Bundled fonts (see main.slint). Ubuntu Nerd Font Propo for text, JetBrains Mono for numbers.
+    out property <string> ui-font: "Ubuntu Nerd Font Propo";
+    out property <string> mono-font: "JetBrainsMono Nerd Font";
     out property <color> canvas: #07080b;
     out property <color> sunken: #090a0e;
     out property <color> base: #0d0e13;

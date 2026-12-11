@@ -11,13 +11,14 @@ export struct Segment {
 component Stat inherits VerticalLayout {
     in property <string> label;
     in property <string> value;
+    in property <bool> mono: true;
     spacing: 2px;
     Caption { text: root.label; }
-    Text { text: root.value; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; }
+    Text { text: root.value; font-family: root.mono ? Theme.mono-font : Theme.ui-font; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; }
 }
 
 export component DetailsWindow inherits Window {
-    default-font-family: "Noto Sans";
+    default-font-family: Theme.ui-font;
     title: "Details · Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 640px;
@@ -58,7 +59,7 @@ export component DetailsWindow inherits Window {
 
         HorizontalLayout {
             spacing: 24px;
-            Stat { label: "STATUS"; value: root.status; }
+            Stat { label: "STATUS"; value: root.status; mono: false; }
             Stat { label: "DOWNLOADED"; value: root.size-text; }
             Stat { label: "SPEED"; value: root.speed-text; }
             Stat { label: "TIME LEFT"; value: root.eta-text; }
@@ -92,7 +93,7 @@ export component DetailsWindow inherits Window {
 
         HorizontalLayout {
             Caption { text: "SPEED"; horizontal-stretch: 1; }
-            Caption { text: root.graph-max; }
+            Caption { text: root.graph-max; font-family: Theme.mono-font; }
         }
         Card {
             vertical-stretch: 1;

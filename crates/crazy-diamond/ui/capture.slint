@@ -3,7 +3,7 @@ import { Theme, PButton, Caption } from "theme.slint";
 
 // "Download file" dialog: opened for links added here and links the browser sends.
 export component CaptureWindow inherits Window {
-    default-font-family: "Noto Sans";
+    default-font-family: Theme.ui-font;
     title: "Download file · Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 560px;
@@ -59,6 +59,7 @@ export component CaptureWindow inherits Window {
             spacing: 8px;
             Text {
                 text: root.probing ? "Checking the link…" : root.size-text;
+                font-family: root.probing ? Theme.ui-font : Theme.mono-font;
                 color: Theme.text-2;
                 horizontal-stretch: 1;
             }

@@ -1,7 +1,11 @@
-// Bundled so Linux and Windows draw text the same (SIL Open Font License, see fonts/).
-import "fonts/NotoSans-Regular.ttf";
-import "fonts/NotoSans-Medium.ttf";
-import "fonts/NotoSans-Bold.ttf";
+// Bundled so Linux and Windows draw text the same: Ubuntu for the interface, JetBrains Mono for
+// sizes, speeds and times (both Nerd Font builds; licences in fonts/).
+import "fonts/UbuntuNerdFontPropo-Regular.ttf";
+import "fonts/UbuntuNerdFontPropo-Medium.ttf";
+import "fonts/UbuntuNerdFontPropo-Bold.ttf";
+import "fonts/JetBrainsMonoNerdFont-Regular.ttf";
+import "fonts/JetBrainsMonoNerdFont-Medium.ttf";
+import "fonts/JetBrainsMonoNerdFont-Bold.ttf";
 import { LineEdit, ListView, SpinBox, CheckBox, ScrollView } from "std-widgets.slint";
 import { Theme, PButton, PProgress, Card, Caption, NavItem } from "theme.slint";
 import { CaptureWindow } from "capture.slint";
@@ -62,7 +66,7 @@ component DownloadRow inherits Rectangle {
                     overflow: elide;
                     horizontal-stretch: 1;
                 }
-                Text { text: root.item.speed; color: Theme.accent; font-size: Theme.text-sm; }
+                Text { text: root.item.speed; font-family: Theme.mono-font; color: Theme.accent; font-size: Theme.text-sm; }
             }
             PProgress { value: root.item.progress; tone: root.item.tone; }
             HorizontalLayout {
@@ -74,8 +78,8 @@ component DownloadRow inherits Rectangle {
                     horizontal-stretch: 1;
                     color: root.item.tone == 2 ? Theme.danger : root.item.tone == 1 ? Theme.success : Theme.text-2;
                 }
-                Text { text: root.item.size; color: Theme.text-3; font-size: Theme.text-sm; }
-                Text { text: root.item.eta; color: Theme.text-3; font-size: Theme.text-sm; }
+                Text { text: root.item.size; font-family: Theme.mono-font; color: Theme.text-3; font-size: Theme.text-sm; }
+                Text { text: root.item.eta; font-family: Theme.mono-font; color: Theme.text-3; font-size: Theme.text-sm; }
             }
         }
         HorizontalLayout {
@@ -293,7 +297,7 @@ component SettingsPage inherits ScrollView {
 }
 
 export component MainWindow inherits Window {
-    default-font-family: "Noto Sans";
+    default-font-family: Theme.ui-font;
     title: "Crazy Diamond";
     icon: @image-url("icon.svg");
     preferred-width: 1100px;
@@ -358,7 +362,7 @@ export component MainWindow inherits Window {
                 NavItem { text: "Queues"; selected: root.page == 1; clicked => { root.page = 1; } }
                 NavItem { text: "Settings"; selected: root.page == 2; clicked => { root.page = 2; } }
                 Rectangle { vertical-stretch: 1; }
-                Text { text: root.total-speed; color: Theme.accent; font-size: Theme.text-sm; }
+                Text { text: root.total-speed; font-family: Theme.mono-font; color: Theme.accent; font-size: Theme.text-sm; }
                 Text { text: "Version " + root.version; color: Theme.text-3; font-size: Theme.text-xs; }
             }
         }
