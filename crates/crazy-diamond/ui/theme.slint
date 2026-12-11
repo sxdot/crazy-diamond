@@ -163,6 +163,14 @@ export component Modal inherits Rectangle {
     callback dismiss();
     background: #000000a0;
     TouchArea { clicked => { root.dismiss(); } }
+    // Escape closes it.
+    keys := FocusScope {
+        key-pressed(ev) => {
+            if (ev.text == Key.Escape) { root.dismiss(); return accept; }
+            reject
+        }
+    }
+    init => { keys.focus(); }
     card := Rectangle {
         width: root.card-width;
         height: body.preferred-height;

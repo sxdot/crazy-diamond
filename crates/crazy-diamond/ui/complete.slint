@@ -28,8 +28,9 @@ export component CompleteWindow inherits Window {
         spacing: 10px;
         HorizontalLayout {
             spacing: 10px;
-            Text { text: "\u{f058}"; color: Theme.success; font-size: 26px; vertical-alignment: center; }
+            Text { width: 30px; text: "\u{f058}"; color: Theme.success; font-size: 26px; vertical-alignment: center; }
             VerticalLayout {
+                horizontal-stretch: 1;
                 alignment: LayoutAlignment.center;
                 Text { text: root.name; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; overflow: elide; }
                 Text { text: root.info; color: Theme.text-3; font-size: Theme.text-sm; }
