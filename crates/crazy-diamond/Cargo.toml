@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 prism-core = { workspace = true }
+prism-torrent = { path = "../prism-torrent" }
 prism-native-host = { path = "../prism-native-host", default-features = false }
 slint = { version = "1.14", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility"] }
 tokio = { workspace = true }
@@ -22,6 +23,20 @@ tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 rfd = { version = "0.15", default-features = false, features = ["tokio"] }
 notify-rust = "4"
+url = { workspace = true }
+chrono = { workspace = true }
+# Unpacking finished archives (src/extract.rs).
+zip = { version = "9", default-features = false, features = ["deflate", "bzip2", "zstd", "lzma", "xz"] }
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["util", "bzip2", "deflate", "zstd"] }
+unrar = "0.5"
+tar = "0.4"
+flate2 = "1.1"
+liblzma = { version = "0.4", features = ["static"] }
+zstd = "0.14"
+bzip2 = "0.6"
+cab = "0.6"
+trash = "5"
+arboard = { version = "3.6", default-features = false }
 
 # Linux: Qt look, the desktop's file chooser (portal) and a StatusNotifierItem tray.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -32,6 +47,9 @@ ksni = "0.2"
 # Windows: the native notification-area icon. Slint uses its own renderer (no Qt needed).
 [target.'cfg(windows)'.dependencies]
 tray-icon = "0.21"
+
+[dev-dependencies]
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["util", "compress"] }
 
 [build-dependencies]
 slint-build = "1.14"

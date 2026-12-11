@@ -73,7 +73,7 @@ export component VideoWindow inherits Window {
         }
 
         HorizontalLayout {
-            alignment: end;
+            alignment: LayoutAlignment.end;
             spacing: 8px;
             PButton { text: "Cancel"; clicked => { root.cancel(); } }
             PButton { text: "Download"; primary: true; active: root.selected >= 0; clicked => { root.download(); } }

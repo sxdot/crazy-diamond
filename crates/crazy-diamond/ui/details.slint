@@ -1,3 +1,4 @@
+import { ListView } from "std-widgets.slint";
 import { Theme, PButton, PProgress, Card, Caption } from "theme.slint";
 
 // One connection's part of the file, as fractions of the whole file.
@@ -15,6 +16,13 @@ component Stat inherits VerticalLayout {
     spacing: 2px;
     Caption { text: root.label; }
     Text { text: root.value; font-family: root.mono ? Theme.mono-font : Theme.ui-font; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; }
+}
+
+export struct PeerRow {
+    address: string,
+    client: string,
+    speed: string,
+    downloaded: string,
 }
 
 export component DetailsWindow inherits Window {
@@ -37,6 +45,11 @@ export component DetailsWindow inherits Window {
     in property <float> progress;
     in property <int> tone;
     in property <[Segment]> segments;
+    // Torrents: the piece map (0–1 per cell) and the connected peers.
+    in property <bool> is-torrent;
+    in property <[float]> pieces;
+    in property <string> pieces-text;
+    in property <[PeerRow]> peers;
     // SVG path of the speed graph in a 100 x 100 box, and the graph's top value.
     in property <string> graph;
     in property <string> graph-max;
@@ -68,8 +81,41 @@ export component DetailsWindow inherits Window {
         PProgress { value: root.progress; tone: root.tone; height: 6px; }
         if root.error != "": Text { text: root.error; color: Theme.danger; wrap: word-wrap; }
 
-        Caption { text: "CONNECTIONS"; }
-        Rectangle {
+        if root.is-torrent: HorizontalLayout {
+            Caption { text: "PIECES"; horizontal-stretch: 1; }
+            Caption { text: root.pieces-text; font-family: Theme.mono-font; }
+        }
+        if root.is-torrent: Rectangle {
+            height: 22px;
+            border-radius: 4px;
+            background: Theme.sunken;
+            clip: true;
+            for v[i] in root.pieces: Rectangle {
+                x: parent.width * i / root.pieces.length;
+                width: max(1px, parent.width / root.pieces.length);
+                height: parent.height;
+                background: Theme.accent;
+                opacity: v;
+            }
+        }
+        if root.is-torrent: Caption { text: "PEERS (" + root.peers.length + ")"; }
+        if root.is-torrent: Card {
+            height: 120px;
+            ListView {
+                for p in root.peers: HorizontalLayout {
+                    height: 24px;
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    Text { text: p.address; color: Theme.text-2; font-family: Theme.mono-font; font-size: Theme.text-sm; width: 200px; overflow: elide; vertical-alignment: center; }
+                    Text { text: p.client; color: Theme.text-3; font-size: Theme.text-sm; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                    Text { text: p.downloaded; color: Theme.text-3; font-family: Theme.mono-font; font-size: Theme.text-sm; vertical-alignment: center; }
+                    Text { text: p.speed; color: Theme.accent; font-family: Theme.mono-font; font-size: Theme.text-sm; width: 90px; horizontal-alignment: right; vertical-alignment: center; }
+                }
+            }
+        }
+        if !root.is-torrent: Caption { text: "CONNECTIONS"; }
+        if !root.is-torrent: Rectangle {
             height: 22px;
             border-radius: 4px;
             background: Theme.sunken;
@@ -115,7 +161,7 @@ export component DetailsWindow inherits Window {
         Text { text: "Saved in " + root.folder; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
 
         HorizontalLayout {
-            alignment: end;
+            alignment: LayoutAlignment.end;
             spacing: 8px;
             PButton { text: "Open folder"; clicked => { root.open-folder(); } }
             if root.can-start: PButton { text: "Resume"; primary: true; clicked => { root.start(); } }

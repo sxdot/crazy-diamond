@@ -1,0 +1,32 @@
+import { Theme, PButton, PProgress } from "theme.slint";
+
+// A small always-on-top window with the overall speed and progress.
+export component MiniWindow inherits Window {
+    default-font-family: Theme.ui-font;
+    title: "Crazy Diamond";
+    icon: @image-url("icon.svg");
+    width: 300px;
+    height: 92px;
+    always-on-top: true;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <string> speed;
+    in property <string> status;
+    in property <float> progress;
+    callback show-main();
+
+    TouchArea { double-clicked => { root.show-main(); } }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Image { source: @image-url("icon.svg"); width: 20px; height: 20px; }
+            Text { text: root.speed != "" ? root.speed : "Idle"; color: Theme.accent; font-family: Theme.mono-font; font-size: Theme.text-lg; font-weight: 700; horizontal-stretch: 1; vertical-alignment: center; }
+            PButton { text: "\u{f2d0}"; tip: "Open Crazy Diamond"; height: 24px; clicked => { root.show-main(); } }
+        }
+        PProgress { value: root.progress; }
+        Text { text: root.status; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
+    }
+}

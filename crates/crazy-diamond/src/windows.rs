@@ -21,16 +21,17 @@ use crate::{CaptureWindow, DetailsWindow, MainWindow, Segment, VideoChoice, Vide
 pub fn wire_main(main: &MainWindow) {
     main.on_add_url(|text| {
         let a = app();
-        let mut added = 0;
-        for url in text.split_whitespace() {
-            // Opens the "Download file" window through CaptureRequested (or adds it directly
-            // when the user turned that window off).
-            a.core.capture(NewItem { url: url.to_string(), ..NewItem::default() }, Default::default());
-            added += 1;
+        let links: Vec<&str> = text.split_whitespace().collect();
+        if links.len() > 1 {
+            return crate::lists::batch_from_text(&text);
         }
-        if added > 1 {
-            a.main.set_message(format!("Added {added} links").into());
+        let Some(url) = links.first() else { return };
+        if url.starts_with("magnet:") || url.to_ascii_lowercase().ends_with(".torrent") {
+            return crate::lists::open_torrent(url);
         }
+        // Opens the "Download file" window through CaptureRequested (or adds it directly when
+        // the user turned that window off).
+        a.core.capture(NewItem { url: url.to_string(), ..NewItem::default() }, Default::default());
     });
     main.on_add_video(|text| {
         let a = app();
@@ -40,19 +41,6 @@ pub fn wire_main(main: &MainWindow) {
     });
     main.on_start(|id| app().core.start_items(&[id.to_string()]));
     main.on_pause(|id| app().core.pause_items(&[id.to_string()]));
-    main.on_remove(|id| {
-        let a = app();
-        let core = a.core.clone();
-        let weak = a.main.as_weak();
-        // Keeps the file; the entry goes to the trash (or away, per settings), like upstream.
-        a.rt.spawn(async move {
-            if let Err(e) = core.delete_items(&[id.to_string()], false, false).await {
-                let msg = format!("Could not remove: {e:#}");
-                let _ = weak.upgrade_in_event_loop(move |ui| ui.set_message(msg.into()));
-            }
-        });
-    });
-    main.on_details(|id| open_details(id.to_string()));
     main.on_pause_all(|| app().core.pause_all());
     main.on_resume_all(|| app().core.resume_all());
     main.window().on_close_requested(|| {
@@ -98,6 +86,53 @@ pub fn open_capture(info: CaptureInfo) {
     });
     let i = id.clone();
     let weak = w.as_weak();
+    w.set_is_zip(info.file_name.to_ascii_lowercase().ends_with(".zip"));
+    let zi = id.clone();
+    let zweak = w.as_weak();
+    w.on_look_inside(move || {
+        let Some(w) = zweak.upgrade() else { return };
+        w.set_zip_open(true);
+        w.set_zip_loading(true);
+        let (core, i, weak) = (app().core.clone(), zi.clone(), zweak.clone());
+        app().rt.spawn(async move {
+            let r = core.zip_contents(&i).await;
+            let _ = weak.upgrade_in_event_loop(move |w| {
+                w.set_zip_loading(false);
+                match r {
+                    Ok(files) => {
+                        let rows: Vec<crate::ZipRow> = files
+                            .iter()
+                            .map(|f| crate::ZipRow {
+                                index: f.index as i32,
+                                path: f.path.as_str().into(),
+                                size: rows::bytes(f.size).into(),
+                                can_get: f.extractable && !f.encrypted,
+                            })
+                            .collect();
+                        w.set_zip_files(ModelRc::new(VecModel::from(rows)));
+                    }
+                    Err(e) => w.set_zip_info(e.to_string().into()),
+                }
+            });
+        });
+    });
+    let zi = id.clone();
+    let zweak = w.as_weak();
+    w.on_get_file(move |index| {
+        let Some(w) = zweak.upgrade() else { return };
+        let dir = std::path::PathBuf::from(w.get_folder().trim());
+        w.set_zip_info("Getting the file…".into());
+        let (core, i, weak) = (app().core.clone(), zi.clone(), zweak.clone());
+        app().rt.spawn(async move {
+            let r = core.extract_zip_file(&i, index as u32, &dir).await;
+            let _ = weak.upgrade_in_event_loop(move |w| {
+                w.set_zip_info(match r {
+                    Ok(p) => format!("Saved {}", p.display()),
+                    Err(e) => format!("Could not get the file: {e}"),
+                }.into());
+            });
+        });
+    });
     w.on_retry_auth(move || {
         let Some(w) = weak.upgrade() else { return };
         let user = w.get_username().to_string();
@@ -310,6 +345,28 @@ fn refresh_details(w: &DetailsWindow, id: &str) {
         })
         .collect();
     w.set_segments(ModelRc::from(Rc::new(VecModel::from(segments))));
+
+    w.set_is_torrent(d.torrent.is_some());
+    if let Some(t) = &d.torrent {
+        match &t.pieces {
+            Some(p) => {
+                w.set_pieces(ModelRc::new(VecModel::from(p.map.clone())));
+                w.set_pieces_text(format!("{} of {}", p.done, p.total).into());
+            }
+            None => w.set_pieces_text("Getting the torrent's details…".into()),
+        }
+        let peers: Vec<crate::PeerRow> = t
+            .peers
+            .iter()
+            .map(|p| crate::PeerRow {
+                address: p.address.as_str().into(),
+                client: p.client.clone().unwrap_or_default().into(),
+                speed: if p.speed > 0 { format!("{}/s", rows::bytes(p.speed)) } else { String::new() }.into(),
+                downloaded: rows::bytes(p.downloaded).into(),
+            })
+            .collect();
+        w.set_peers(ModelRc::new(VecModel::from(peers)));
+    }
 
     let (graph, max) = speed_graph(&d.speed_history, w.get_graph_aspect());
     w.set_graph(graph.into());
