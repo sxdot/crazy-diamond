@@ -174,29 +174,8 @@ fn unpack(kind: Kind, archive: &Path, dir: &Path) -> Result<()> {
                 write_file(dir, &n, r)?;
             }
         }
-        Kind::Iso => {
-            let iso = cdfs::ISO9660::new(File::open(archive)?).map_err(|e| anyhow!("iso: {e}"))?;
-            iso_dir(iso.root(), dir, "")?;
-        }
+        Kind::Iso => iso::extract(archive, dir)?,
         _ => bail!("not a folder archive"),
-    }
-    Ok(())
-}
-
-fn iso_dir<T: cdfs::ISO9660Reader>(d: &cdfs::DirectoryEntry<T>, dir: &Path, prefix: &str) -> Result<()> {
-    let cdfs::DirectoryEntry::Directory(d) = d else { return Ok(()) };
-    for entry in d.contents() {
-        let entry = entry.map_err(|e| anyhow!("iso: {e}"))?;
-        let name = entry.identifier().split(';').next().unwrap_or_default().to_string();
-        if name.is_empty() || name == "." || name == ".." || name == "\u{0}" || name == "\u{1}" {
-            continue;
-        }
-        let rel = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
-        match &entry {
-            cdfs::DirectoryEntry::Directory(_) => iso_dir(&entry, dir, &rel)?,
-            cdfs::DirectoryEntry::File(f) => write_file(dir, &rel, f.read())?,
-            _ => {}
-        }
     }
     Ok(())
 }
@@ -247,6 +226,104 @@ pub fn run(path: PathBuf, into_folder: bool, delete_after: bool) {
             crate::app::notify("Extraction", &msg);
         });
     });
+}
+
+/// A small ISO 9660 reader (with Joliet long names), enough to copy every file out.
+mod iso {
+    use std::fs::File;
+    use std::io::{Read, Seek, SeekFrom};
+    use std::path::Path;
+
+    use anyhow::{Result, bail};
+
+    const SECTOR: u64 = 2048;
+
+    struct Iso {
+        file: File,
+        joliet: bool,
+    }
+
+    impl Iso {
+        fn sector(&mut self, lba: u64, len: usize) -> Result<Vec<u8>> {
+            let mut buf = vec![0; len];
+            self.file.seek(SeekFrom::Start(lba * SECTOR))?;
+            self.file.read_exact(&mut buf)?;
+            Ok(buf)
+        }
+    }
+
+    fn u32le(b: &[u8]) -> u64 {
+        u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as u64
+    }
+
+    pub fn extract(path: &Path, dir: &Path) -> Result<()> {
+        let mut iso = Iso { file: File::open(path)?, joliet: false };
+        // Volume descriptors from sector 16: prefer Joliet (type 2 with UCS-2 escape) for names.
+        let mut root: Option<(u64, u64)> = None;
+        for n in 16..64 {
+            let d = iso.sector(n, 2048)?;
+            if &d[1..6] != b"CD001" {
+                bail!("not an ISO 9660 image (UDF-only discs are not supported)");
+            }
+            let rec = &d[156..190];
+            match d[0] {
+                1 if root.is_none() => root = Some((u32le(&rec[2..]), u32le(&rec[10..]))),
+                2 if d[88] == 0x25 && d[89] == 0x2f && matches!(d[90], 0x40 | 0x43 | 0x45) => {
+                    root = Some((u32le(&rec[2..]), u32le(&rec[10..])));
+                    iso.joliet = true;
+                }
+                255 => break,
+                _ => {}
+            }
+        }
+        let Some((lba, len)) = root else { bail!("no volume descriptor") };
+        walk(&mut iso, lba, len, dir, "", 0)
+    }
+
+    fn walk(iso: &mut Iso, lba: u64, len: u64, dir: &Path, prefix: &str, depth: u32) -> Result<()> {
+        if depth > 32 {
+            return Ok(());
+        }
+        let data = iso.sector(lba, len.min(16 << 20) as usize)?;
+        let mut at = 0usize;
+        while at < data.len() {
+            let rl = data[at] as usize;
+            if rl == 0 {
+                // Records don't cross sectors: skip to the next one.
+                at = (at / 2048 + 1) * 2048;
+                continue;
+            }
+            let r = &data[at..(at + rl).min(data.len())];
+            at += rl;
+            if r.len() < 34 {
+                continue;
+            }
+            let (elba, elen, flags, nl) = (u32le(&r[2..]), u32le(&r[10..]), r[25], r[32] as usize);
+            let raw = &r[33..(33 + nl).min(r.len())];
+            if raw == [0] || raw == [1] {
+                continue; // . and ..
+            }
+            let name = if iso.joliet {
+                let units: Vec<u16> = raw.chunks(2).filter(|c| c.len() == 2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+                String::from_utf16_lossy(&units)
+            } else {
+                String::from_utf8_lossy(raw).into_owned()
+            };
+            let mut name = name.split(';').next().unwrap_or_default().to_string();
+            if !iso.joliet && name.ends_with('.') {
+                name.pop();
+            }
+            let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+            if flags & 2 != 0 {
+                walk(iso, elba, elen, dir, &rel, depth + 1)?;
+            } else {
+                iso.file.seek(SeekFrom::Start(elba * SECTOR))?;
+                let reader = (&iso.file).take(elen);
+                super::write_file(dir, &rel, reader)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
