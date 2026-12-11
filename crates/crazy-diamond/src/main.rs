@@ -120,7 +120,7 @@ fn status_bar() {
     let a = app();
     let total = a.list.total_speed();
     let text = if total > 0 { format!("↓ {}/s", rows::bytes(total)) } else { String::new() };
-    a.main.set_total_speed(text.into());
+    a.main.set_total_speed(text.clone().into());
     let active = a.list.active_count();
     a.main.set_status_text(
         match active {

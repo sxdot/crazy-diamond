@@ -87,13 +87,13 @@ pub fn open_capture(info: CaptureInfo) {
     let i = id.clone();
     let weak = w.as_weak();
     w.set_is_zip(info.file_name.to_ascii_lowercase().ends_with(".zip"));
-    let i = id.clone();
-    let weak = w.as_weak();
+    let zi = id.clone();
+    let zweak = w.as_weak();
     w.on_look_inside(move || {
-        let Some(w) = weak.upgrade() else { return };
+        let Some(w) = zweak.upgrade() else { return };
         w.set_zip_open(true);
         w.set_zip_loading(true);
-        let (core, i, weak) = (app().core.clone(), i.clone(), weak.clone());
+        let (core, i, weak) = (app().core.clone(), zi.clone(), zweak.clone());
         app().rt.spawn(async move {
             let r = core.zip_contents(&i).await;
             let _ = weak.upgrade_in_event_loop(move |w| {
@@ -116,13 +116,13 @@ pub fn open_capture(info: CaptureInfo) {
             });
         });
     });
-    let i = id.clone();
-    let weak = w.as_weak();
+    let zi = id.clone();
+    let zweak = w.as_weak();
     w.on_get_file(move |index| {
-        let Some(w) = weak.upgrade() else { return };
+        let Some(w) = zweak.upgrade() else { return };
         let dir = std::path::PathBuf::from(w.get_folder().trim());
         w.set_zip_info("Getting the file…".into());
-        let (core, i, weak) = (app().core.clone(), i.clone(), weak.clone());
+        let (core, i, weak) = (app().core.clone(), zi.clone(), zweak.clone());
         app().rt.spawn(async move {
             let r = core.extract_zip_file(&i, index as u32, &dir).await;
             let _ = weak.upgrade_in_event_loop(move |w| {
