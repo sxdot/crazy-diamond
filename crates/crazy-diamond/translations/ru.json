@@ -1406,6 +1406,8 @@
   "Remove finished downloads after (days, 0 = never)": "Убирать завершённые скачивания через (дней, 0 = никогда)",
   "Their files stay. Downloads kept with “Keep in list” stay too.": "Их файлы остаются. Скачивания, оставленные через «Оставить в списке», тоже остаются.",
   "Show categories in the sidebar": "Показывать категории на боковой панели",
+  "Menu opacity (%)": "Непрозрачность меню (%)",
+  "How solid right-click menus are; 100 is fully opaque.": "Насколько плотными выглядят меню по правому клику; 100 — полностью непрозрачно.",
   "Save files to": "Сохранять файлы в",
   "Video, Music, Documents… below the folder above.": "Видео, Музыка, Документы… внутри папки выше.",
   "Most connections per download": "Максимум соединений на скачивание",

@@ -223,6 +223,7 @@ pub fn load_settings(s: &Settings) {
     m.set_s_speed_limit_kb((s.downloads.speed_limit / 1024) as i32);
     m.set_s_limiter_on(s.downloads.speed_limiter_enabled);
     m.set_show_categories(s.appearance.show_categories);
+    m.set_menu_opacity(s.appearance.menu_opacity() as f32);
     crate::settings_page::refresh(s);
 }
 

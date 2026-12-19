@@ -61,6 +61,98 @@ export struct SideItem {
     icon: string,
 }
 
+// A right-click menu with a translucent background (see `appearance.menuOpacity`).
+component PopupMenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> submenu: false;
+    callback clicked();
+    // hovered-at(hovered, window-x, window-y): the owner uses the position to line a submenu up
+    // with this very item instead of with the top of the panel.
+    callback hovered-at(bool, length, length);
+
+    height: 30px;
+    border-radius: 4px;
+    background: touch.has-hover && root.enabled ? Theme.hover : transparent;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: root.label;
+            color: root.enabled ? Theme.text : Theme.text-disabled;
+            font-size: Theme.text-base;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        if root.submenu: Text {
+            text: "\u{203a}";
+            color: Theme.text-3;
+            font-size: Theme.text-lg;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        // Hover is tracked even when disabled, so a submenu does not close while the pointer
+        // rests on one of its greyed-out entries. Disabled clicks are ignored instead.
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { if (root.enabled) { root.clicked(); } }
+        changed has-hover => {
+            root.hovered-at(self.has-hover, root.absolute-position.x, root.absolute-position.y);
+        }
+    }
+}
+
+component PopupMenuSeparator inherits Rectangle {
+    height: 1px;
+    background: Theme.border-subtle;
+}
+
+component PopupMenuPanel inherits Rectangle {
+    in property <length> panel-min-width: 220px;
+    in property <float> menu-opacity: 0.85;
+
+    width: max(root.panel-min-width, content.preferred-width);
+    // A window shorter than the menu shows the menu until the window ends and scrolls the rest.
+    height: min(content.preferred-height, self.max-height);
+    background: Theme.overlay.with-alpha(root.menu-opacity);
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: Theme.radius-md;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: #00000099;
+
+    // How many child entries report hover. Their TouchAreas cover the panel's own one, so
+    // `hover-touch.has-hover` alone stays false while the pointer is over a menu entry.
+    in-out property <int> item-hover-count: 0;
+    // Whether the pointer is anywhere over the panel; a submenu stays open while it is.
+    out property <bool> panel-hover: hover-touch.has-hover || root.item-hover-count > 0;
+
+    // Swallow clicks on the panel padding, so they do not reach the click-away layer.
+    hover-touch := TouchArea {}
+
+    // Scrolls only when the window is shorter than the menu; no visible scrollbar on purpose.
+    flick := Flickable {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.width;
+        viewport-height: content.preferred-height;
+        interactive: content.preferred-height > self.height;
+
+        content := VerticalLayout {
+            width: flick.viewport-width;
+            padding: 5px;
+            spacing: 1px;
+            @children
+        }
+    }
+}
+
 component DownloadRow inherits Rectangle {
     in property <Row> item;
     in property <[SideItem]> categories;
@@ -72,6 +164,8 @@ component DownloadRow inherits Rectangle {
     callback pause();
     // menu(action, arg): an entry of the right-click menu.
     callback menu(string, string);
+    // context-menu(id, trashed, done, archive, in-queue, pinned, x, y)
+    callback context-menu(string, bool, bool, bool, bool, bool, length, length);
 
     height: 58px;
     border-radius: Theme.radius-md;
@@ -84,48 +178,16 @@ component DownloadRow inherits Rectangle {
             if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
                 root.click(ev.modifiers.control, ev.modifiers.shift);
             }
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(
+                    root.item.id, root.item.trashed, root.item.done, root.item.archive,
+                    root.item.in-queue, root.item.pinned,
+                    touch.absolute-position.x + touch.mouse-x,
+                    touch.absolute-position.y + touch.mouse-y,
+                );
+            }
         }
         double-clicked => { root.activate(); }
-    }
-
-    ContextMenuArea {
-        Menu {
-            if !root.item.trashed: MenuItem { title: @tr("Open"); enabled: root.item.done; activated => { root.menu("open", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Show in folder"); activated => { root.menu("reveal", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Extract here"); enabled: root.item.done && root.item.archive; activated => { root.menu("extract", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Convert or make smaller…"); enabled: root.item.done; activated => { root.menu("tools", ""); } }
-            if !root.item.trashed: MenuSeparator {}
-            if !root.item.trashed: MenuItem { title: @tr("Resume"); activated => { root.menu("resume", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Pause"); activated => { root.menu("pause", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Download again"); activated => { root.menu("redownload", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Refresh download address…"); enabled: !root.item.done; activated => { root.menu("refresh-url", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Speed limit…"); activated => { root.menu("speed-limit", ""); } }
-            if !root.item.trashed: MenuSeparator {}
-            if !root.item.trashed: MenuItem { title: @tr("Move to folder…"); activated => { root.menu("move-folder", ""); } }
-            if !root.item.trashed: Menu {
-                    title: @tr("Move to category");
-                    for c in root.categories: MenuItem { title: c.label; activated => { root.menu("category", c.key); } }
-                }
-            if !root.item.trashed: Menu {
-                    title: @tr("Move to queue");
-                    for q in root.queues: MenuItem { title: q.label; activated => { root.menu("queue", q.key); } }
-                    MenuSeparator {}
-                    MenuItem { title: @tr("Remove from queue"); enabled: root.item.in-queue; activated => { root.menu("queue", ""); } }
-                }
-            if !root.item.trashed: MenuItem { title: @tr("Move up in queue"); enabled: root.item.in-queue; activated => { root.menu("queue-up", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Move down in queue"); enabled: root.item.in-queue; activated => { root.menu("queue-down", ""); } }
-            if !root.item.trashed: MenuSeparator {}
-            if !root.item.trashed: MenuItem { title: @tr("Copy link"); activated => { root.menu("copy", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Details"); activated => { root.menu("details", ""); } }
-            if !root.item.trashed: MenuItem { title: root.item.pinned ? @tr("Stop keeping in list") : @tr("Keep in list"); activated => { root.menu("pin", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Properties…"); activated => { root.menu("properties", ""); } }
-            if !root.item.trashed: MenuSeparator {}
-            if !root.item.trashed: MenuItem { title: @tr("Delete"); activated => { root.menu("delete", ""); } }
-            if !root.item.trashed: MenuItem { title: @tr("Delete with files…"); activated => { root.menu("delete-files", ""); } }
-            if root.item.trashed: MenuItem { title: @tr("Restore"); activated => { root.menu("restore", ""); } }
-            if root.item.trashed: MenuSeparator {}
-            if root.item.trashed: MenuItem { title: @tr("Delete permanently…"); activated => { root.menu("delete-permanent", ""); } }
-        }
     }
 
     HorizontalLayout {
@@ -194,6 +256,7 @@ component DownloadsPage inherits VerticalLayout {
     callback start(string);
     callback pause(string);
     callback row-menu(string, string, string);
+    callback context-menu(string, bool, bool, bool, bool, bool, length, length);
     callback selection(string);
     callback pause-all();
     callback resume-all();
@@ -297,6 +360,9 @@ component DownloadsPage inherits VerticalLayout {
                     start => { root.start(row.id); }
                     pause => { root.pause(row.id); }
                     menu(action, arg) => { root.row-menu(row.id, action, arg); }
+                    context-menu(id, trashed, done, archive, inQueue, pinned, x, y) => {
+                        root.context-menu(id, trashed, done, archive, inQueue, pinned, x, y);
+                    }
                 }
             }
         }
@@ -597,6 +663,25 @@ export component MainWindow inherits Window {
     in property <int> s-speed-limit-kb;
     in property <bool> s-limiter-on;
     in property <bool> show-categories: true;
+    // Custom right-click menu: kind 0 = download row, 1 = category, 2 = queue.
+    in property <float> menu-opacity: 0.85;
+    in-out property <bool> menu-open: false;
+    in-out property <int> menu-kind: 0;
+    in-out property <string> menu-key;
+    in-out property <bool> menu-trashed;
+    in-out property <bool> menu-done;
+    in-out property <bool> menu-archive;
+    in-out property <bool> menu-in-queue;
+    in-out property <bool> menu-pinned;
+    in-out property <bool> menu-builtin;
+    in-out property <bool> menu-running;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in-out property <int> menu-sub: 0;
+    // Hovered submenu entry: 0 none, 1 categories, 2 queues. `menu-anchor-y` is that entry's
+    // window y, so its submenu opens beside the entry, not at the top of the panel.
+    in-out property <int> menu-hover: 0;
+    in-out property <length> menu-anchor-y: 0;
     in property <[string]> settings-sections;
     in property <[SettingField]> settings-fields;
     in-out property <int> settings-section;
@@ -761,21 +846,22 @@ export component MainWindow inherits Window {
                             Caption { text: @tr("CATEGORIES"); vertical-alignment: center; horizontal-stretch: 1; }
                             PButton { text: "+"; tip: @tr("New category"); height: 22px; clicked => { root.new-category(); } }
                         }
-                        for c in root.side-categories: ContextMenuArea {
+                        for c in root.side-categories: NavItem {
                             visible: root.show-categories;
                             height: root.show-categories ? 34px : 0px;
-                            Menu {
-                                MenuItem { title: @tr("Edit category…"); activated => { root.side-menu("edit-category", c.key); } }
-                                MenuItem { title: @tr("Open folder"); activated => { root.side-menu("open-category-folder", c.key); } }
-                                MenuSeparator {}
-                                MenuItem { title: @tr("Delete category"); enabled: !c.builtin; activated => { root.side-menu("delete-category", c.key); } }
-                            }
-                            NavItem {
-                                text: c.label;
-                                icon: c.icon;
-                                count: c.count;
-                                selected: root.page == 0 && root.view == c.key;
-                                clicked => { root.page = 0; root.set-view(c.key); }
+                            text: c.label;
+                            icon: c.icon;
+                            count: c.count;
+                            selected: root.page == 0 && root.view == c.key;
+                            clicked => { root.page = 0; root.set-view(c.key); }
+                            secondary-clicked(x, y) => {
+                                root.menu-kind = 1;
+                                root.menu-key = c.key;
+                                root.menu-builtin = c.builtin;
+                                root.menu-x = x;
+                                root.menu-y = y;
+                                root.menu-sub = 0;
+                                root.menu-open = true;
                             }
                         }
                         HorizontalLayout {
@@ -785,20 +871,22 @@ export component MainWindow inherits Window {
                             Caption { text: @tr("QUEUES"); vertical-alignment: center; horizontal-stretch: 1; }
                             PButton { icon: "\u{f013}"; tip: @tr("Manage queues"); height: 22px; clicked => { root.page = 1; } }
                         }
-                        for q in root.side-queues: ContextMenuArea {
-                            Menu {
-                                MenuItem { title: q.running ? @tr("Stop queue") : @tr("Start queue"); activated => { root.side-menu(q.running ? "stop-queue" : "start-queue", q.key); } }
-                                MenuItem { title: @tr("Manage queues…"); activated => { root.page = 1; } }
-                                MenuSeparator {}
-                                MenuItem { title: @tr("Delete queue"); enabled: !q.builtin; activated => { root.side-menu("delete-queue", q.key); } }
-                            }
-                            NavItem {
-                                text: q.label;
-                                icon: q.icon;
-                                count: q.count;
-                                dot: q.running;
-                                selected: root.page == 0 && root.view == q.key;
-                                clicked => { root.page = 0; root.set-view(q.key); }
+                        for q in root.side-queues: NavItem {
+                            text: q.label;
+                            icon: q.icon;
+                            count: q.count;
+                            dot: q.running;
+                            selected: root.page == 0 && root.view == q.key;
+                            clicked => { root.page = 0; root.set-view(q.key); }
+                            secondary-clicked(x, y) => {
+                                root.menu-kind = 2;
+                                root.menu-key = q.key;
+                                root.menu-builtin = q.builtin;
+                                root.menu-running = q.running;
+                                root.menu-x = x;
+                                root.menu-y = y;
+                                root.menu-sub = 0;
+                                root.menu-open = true;
                             }
                         }
                     }
@@ -837,6 +925,19 @@ export component MainWindow inherits Window {
                     start(id) => { root.start(id); }
                     pause(id) => { root.pause(id); }
                     row-menu(id, a, x) => { root.row-menu(id, a, x); }
+                    context-menu(id, trashed, done, archive, inQueue, pinned, x, y) => {
+                        root.menu-kind = 0;
+                        root.menu-key = id;
+                        root.menu-trashed = trashed;
+                        root.menu-done = done;
+                        root.menu-archive = archive;
+                        root.menu-in-queue = inQueue;
+                        root.menu-pinned = pinned;
+                        root.menu-x = x;
+                        root.menu-y = y;
+                        root.menu-sub = 0;
+                        root.menu-open = true;
+                    }
                     selection(a) => { root.selection(a); }
                     select-all => { root.select-all(); }
                     pause-all => { root.pause-all(); }
@@ -937,6 +1038,172 @@ export component MainWindow inherits Window {
                     PButton { icon: "\u{f2d2}"; tip: @tr("Mini window"); height: 22px; y: 3px; clicked => { root.toggle-mini(); } }
                 }
             }
+        }
+    }
+
+    // ----- right-click menu --------------------------------------------------------------
+    // Kept in the main window (not a built-in Menu popup) so its background can follow the
+    // menu-opacity setting and use the app's palette.
+    if root.menu-open: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        background: transparent;
+        TouchArea { clicked => { root.menu-open = false; root.menu-sub = 0; } }
+    }
+    menu-panel := PopupMenuPanel {
+        visible: root.menu-open;
+        menu-opacity: root.menu-opacity;
+        // Never taller than the window; the panel then scrolls (mouse wheel or drag).
+        max-height: max(120px, root.height - 16px);
+        x: min(root.menu-x, max(8px, root.width - self.width - 8px));
+        y: min(root.menu-y, max(8px, root.height - self.height - 8px));
+
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Open"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "open", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Show in folder"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "reveal", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Extract here"); enabled: root.menu-done && root.menu-archive; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "extract", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Convert or make smaller…"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "tools", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Resume"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "resume", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Pause"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "pause", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Download again"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "redownload", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Refresh download address…"); enabled: !root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "refresh-url", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Speed limit…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "speed-limit", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move to folder…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "move-folder", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem {
+            label: @tr("Move to category");
+            submenu: true;
+            hovered-at(h, x, y) => {
+                root.menu-anchor-y = y;
+                root.menu-hover = h ? 1 : 0;
+            }
+            clicked => { root.menu-sub = root.menu-sub == 1 ? 0 : 1; }
+        }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem {
+            label: @tr("Move to queue");
+            submenu: true;
+            hovered-at(h, x, y) => {
+                root.menu-anchor-y = y;
+                root.menu-hover = h ? 2 : 0;
+            }
+            clicked => { root.menu-sub = root.menu-sub == 2 ? 0 : 2; }
+        }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move up in queue"); enabled: root.menu-in-queue; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue-up", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move down in queue"); enabled: root.menu-in-queue; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue-down", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Copy link"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "copy", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Details"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "details", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: root.menu-pinned ? @tr("Stop keeping in list") : @tr("Keep in list"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "pin", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Properties…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "properties", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Delete"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "delete", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Delete with files…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "delete-files", ""); } }
+        if root.menu-kind == 0 && root.menu-trashed: PopupMenuItem { label: @tr("Restore"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "restore", ""); } }
+        if root.menu-kind == 0 && root.menu-trashed: PopupMenuSeparator {}
+        if root.menu-kind == 0 && root.menu-trashed: PopupMenuItem { label: @tr("Delete permanently…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "delete-permanent", ""); } }
+
+        if root.menu-kind == 1: PopupMenuItem { label: @tr("Edit category…"); clicked => { root.menu-open = false; root.side-menu("edit-category", root.menu-key); } }
+        if root.menu-kind == 1: PopupMenuItem { label: @tr("Open folder"); clicked => { root.menu-open = false; root.side-menu("open-category-folder", root.menu-key); } }
+        if root.menu-kind == 1: PopupMenuSeparator {}
+        if root.menu-kind == 1: PopupMenuItem { label: @tr("Delete category"); enabled: !root.menu-builtin; clicked => { root.menu-open = false; root.side-menu("delete-category", root.menu-key); } }
+
+        if root.menu-kind == 2: PopupMenuItem { label: root.menu-running ? @tr("Stop queue") : @tr("Start queue"); clicked => { root.menu-open = false; root.side-menu(root.menu-running ? "stop-queue" : "start-queue", root.menu-key); } }
+        if root.menu-kind == 2: PopupMenuItem { label: @tr("Manage queues…"); clicked => { root.menu-open = false; root.page = 1; } }
+        if root.menu-kind == 2: PopupMenuSeparator {}
+        if root.menu-kind == 2: PopupMenuItem { label: @tr("Delete queue"); enabled: !root.menu-builtin; clicked => { root.menu-open = false; root.side-menu("delete-queue", root.menu-key); } }
+    }
+    submenu-categories := PopupMenuPanel {
+        visible: root.menu-open && root.menu-sub == 1;
+        panel-min-width: 190px;
+        menu-opacity: root.menu-opacity;
+        // Never taller than the window; the panel then scrolls (mouse wheel or drag).
+        max-height: max(120px, root.height - 16px);
+        // Right of the panel when there is room, otherwise to its left.
+        x: menu-panel.x + menu-panel.width + 2px + self.width <= root.width - 8px
+            ? menu-panel.x + menu-panel.width + 2px
+            : max(8px, menu-panel.x - self.width - 2px);
+        y: min(root.menu-anchor-y, max(8px, root.height - self.height - 8px));
+        for c in root.side-categories: PopupMenuItem {
+            label: c.label;
+            hovered-at(h, x, y) => {
+                submenu-categories.item-hover-count = max(0,
+                    submenu-categories.item-hover-count + (h ? 1 : -1));
+            }
+            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "category", c.key); }
+        }
+    }
+    submenu-queues := PopupMenuPanel {
+        visible: root.menu-open && root.menu-sub == 2;
+        panel-min-width: 190px;
+        menu-opacity: root.menu-opacity;
+        // Never taller than the window; the panel then scrolls (mouse wheel or drag).
+        max-height: max(120px, root.height - 16px);
+        // Right of the panel when there is room, otherwise to its left.
+        x: menu-panel.x + menu-panel.width + 2px + self.width <= root.width - 8px
+            ? menu-panel.x + menu-panel.width + 2px
+            : max(8px, menu-panel.x - self.width - 2px);
+        y: min(root.menu-anchor-y, max(8px, root.height - self.height - 8px));
+        for q in root.side-queues: PopupMenuItem {
+            label: q.label;
+            hovered-at(h, x, y) => {
+                submenu-queues.item-hover-count = max(0,
+                    submenu-queues.item-hover-count + (h ? 1 : -1));
+            }
+            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue", q.key); }
+        }
+        PopupMenuSeparator {}
+        PopupMenuItem {
+            label: @tr("Remove from queue");
+            enabled: root.menu-in-queue;
+            hovered-at(h, x, y) => {
+                submenu-queues.item-hover-count = max(0,
+                    submenu-queues.item-hover-count + (h ? 1 : -1));
+            }
+            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue", ""); }
+        }
+    }
+
+    // Hovering a submenu entry opens its submenu after a short pause, as system menus do.
+    menu-open-sub := Timer {
+        interval: 200ms;
+        running: root.menu-open && root.menu-hover != 0 && root.menu-sub != root.menu-hover;
+        triggered => { root.menu-sub = root.menu-hover; }
+    }
+    // Moving off the entry (and out of the submenu) closes the submenu again. The delay covers
+    // the gap between the two panels.
+    menu-close-sub := Timer {
+        interval: 350ms;
+        running: root.menu-open && root.menu-sub != 0 && root.menu-hover == 0
+            && !submenu-categories.panel-hover && !submenu-queues.panel-hover;
+        triggered => { root.menu-sub = 0; }
+    }
+    // Hover state must not survive a closed menu.
+    changed menu-open => {
+        if (!root.menu-open) { root.menu-hover = 0; }
+    }
+    changed menu-sub => {
+        submenu-categories.item-hover-count = 0;
+        submenu-queues.item-hover-count = 0;
+    }
+    // Escape closes the submenu first, then the menu; the list keeps the focus once this
+    // scope is gone, the same way Modal restores it.
+    if root.menu-open: menu-keys := FocusScope {
+        init => { menu-keys.focus(); }
+        key-pressed(ev) => {
+            if (ev.text == Key.Escape) {
+                if (root.menu-sub != 0) {
+                    // Drop the hover state too, otherwise the open timer brings the submenu
+                    // straight back while the pointer still rests on the entry.
+                    root.menu-sub = 0;
+                    root.menu-hover = 0;
+                } else {
+                    root.menu-open = false;
+                }
+                return accept;
+            }
+            reject
         }
     }
 

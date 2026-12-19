@@ -182,12 +182,25 @@ pub struct Appearance {
     /// Interface size in percent (#86): every window's page is zoomed by it, apart from the
     /// system's display scaling. See [`Self::ui_zoom`].
     pub ui_scale: u32,
+    /// Background opacity of right-click menus, from 0 (transparent) to 1 (solid).
+    /// See [`Self::menu_opacity`].
+    pub menu_opacity: f64,
 }
 
 impl Appearance {
     /// The zoom of every window's page (#86): `ui_scale` as a factor, kept to 80–200 %.
     pub fn ui_zoom(&self) -> f64 {
         f64::from(self.ui_scale.clamp(80, 200)) / 100.0
+    }
+
+    /// The opacity of right-click menus, kept to 0–1; a non-finite saved value falls back to the
+    /// default so the menu cannot vanish from bad settings.
+    pub fn menu_opacity(&self) -> f64 {
+        if self.menu_opacity.is_finite() {
+            self.menu_opacity.clamp(0.0, 1.0)
+        } else {
+            0.85
+        }
     }
 }
 
@@ -215,6 +228,7 @@ impl Default for Appearance {
             hidden_tools: Vec::new(),
             hidden_sidebar: Vec::new(),
             ui_scale: 100,
+            menu_opacity: 0.85,
         }
     }
 }
@@ -712,6 +726,20 @@ mod tests {
         assert_eq!(s.appearance.ui_zoom(), 0.8);
         s.appearance.ui_scale = 900;
         assert_eq!(s.appearance.ui_zoom(), 2.0);
+    }
+
+    #[test]
+    fn menu_opacity_defaults_and_stays_in_range() {
+        // Settings saved before the menu opacity option open at the semi-transparent default.
+        let mut s: Settings = serde_json::from_str(r#"{"appearance":{"theme":"dark"}}"#).unwrap();
+        assert_eq!(s.appearance.menu_opacity, 0.85);
+        assert_eq!(s.appearance.menu_opacity(), 0.85);
+        s.appearance.menu_opacity = -1.0;
+        assert_eq!(s.appearance.menu_opacity(), 0.0);
+        s.appearance.menu_opacity = 2.0;
+        assert_eq!(s.appearance.menu_opacity(), 1.0);
+        s.appearance.menu_opacity = f64::NAN;
+        assert_eq!(s.appearance.menu_opacity(), 0.85);
     }
 
     #[test]

@@ -120,6 +120,8 @@ export component NavItem inherits Rectangle {
     in property <bool> dot;
     in property <bool> selected;
     callback clicked();
+    // right-clicked(x, y) in window coordinates, for the sidebar's context menus.
+    callback secondary-clicked(length, length);
     height: 34px;
     border-radius: Theme.radius-md;
     background: root.selected ? Theme.overlay : touch.has-hover ? Theme.hover : transparent;
@@ -165,7 +167,15 @@ export component NavItem inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.secondary-clicked(touch.absolute-position.x + touch.mouse-x, touch.absolute-position.y + touch.mouse-y);
+            }
+        }
+    }
 }
 
 // A centred modal card over a dimmed window. Put the content inside.

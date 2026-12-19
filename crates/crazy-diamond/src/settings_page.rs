@@ -87,6 +87,12 @@ static SECTIONS: &[&[Def]] = &[
         d("general.removeFinishedAfterDays", "Remove finished downloads after (days, 0 = never)", "Their files stay. Downloads kept with “Keep in list” stay too.", Int(0, 3650, 1)),
         d("appearance.startView", "Open on", "", Choice(&[("all", "All downloads"), ("unfinished", "Unfinished")])),
         d("appearance.showCategories", "Show categories in the sidebar", "", Bool),
+        d(
+            "appearance.menuOpacity",
+            "Menu opacity (%)",
+            "How solid right-click menus are; 100 is fully opaque.",
+            Percent,
+        ),
     ],
     // Downloads
     &[
@@ -427,6 +433,24 @@ mod tests {
         assert_eq!(labels, ["System default", "English", "Русский"]);
         // The list is written out for the translation check below; it must stay the runtime's.
         assert_eq!(choices, crate::i18n::LANGUAGES);
+    }
+
+    #[test]
+    fn menu_opacity_setting_is_offered() {
+        let _guard = crate::i18n::test_lock();
+        let def = SECTIONS[0]
+            .iter()
+            .find(|d| d.path == "appearance.menuOpacity")
+            .expect("menu opacity setting");
+        assert!(matches!(def.kind, Percent));
+        let settings = serde_json::to_value(Settings::default()).unwrap();
+        let f = field(def, &settings);
+        assert_eq!(f.kind, 1);
+        assert_eq!(f.i, 85);
+        crate::i18n::apply("ru");
+        let f = field(def, &settings);
+        assert_eq!(f.label.as_str(), "Непрозрачность меню (%)");
+        crate::i18n::apply("en");
     }
 
     /// The browser-status line keys off the section index, not the (translated) label.
