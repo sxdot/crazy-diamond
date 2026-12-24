@@ -265,18 +265,29 @@ use std::collections::BTreeSet;
 #[cfg(test)]
 use std::path::{Path, PathBuf};
 
-/// Files directly inside `dir` whose extension is `ext`, sorted for determinism.
-/// A missing or unreadable directory is a broken test setup: fail loudly.
+/// Real files inside `dir` and its real subdirectories whose extension is `ext`, sorted for
+/// determinism. Symlinks are not followed. A missing or unreadable directory is a broken test
+/// setup: fail loudly.
 #[cfg(test)]
 fn files_with_ext(dir: &Path, ext: &str) -> Vec<PathBuf> {
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
-        .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
-        .map(|entry| {
-            let path = entry.unwrap_or_else(|e| panic!("read {}: {e}", dir.display())).path();
-            path
-        })
-        .filter(|path| path.is_file() && path.extension().is_some_and(|e| e == ext))
-        .collect();
+    fn collect(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
+        let entries = std::fs::read_dir(dir)
+            .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+        for entry in entries {
+            let entry = entry.unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+            let path = entry.path();
+            let kind = entry
+                .file_type()
+                .unwrap_or_else(|e| panic!("stat {}: {e}", path.display()));
+            if kind.is_dir() {
+                collect(&path, ext, out);
+            } else if kind.is_file() && path.extension().is_some_and(|e| e == ext) {
+                out.push(path);
+            }
+        }
+    }
+    let mut paths = Vec::new();
+    collect(dir, ext, &mut paths);
     paths.sort();
     paths
 }
@@ -1063,6 +1074,30 @@ mod tests {
         assert_eq!(resolve("ru"), "ru");
         assert_eq!(resolve("en"), "en");
         assert_eq!(resolve("de"), "en");
+    }
+
+    #[test]
+    fn nested_slint_files_are_scanned() {
+        let root = std::env::temp_dir().join(format!("cd-i18n-nested-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let nested = root.join("ui").join("components");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(
+            nested.join("nested.slint"),
+            "export component Nested { Text { text: @tr(\"Nested key\"); } }\n",
+        )
+        .unwrap();
+
+        let files = files_with_ext(&root.join("ui"), "slint");
+        let keys = scan_slint_keys(&root.join("ui"));
+        let _ = std::fs::remove_dir_all(&root);
+
+        let want = Path::new("components").join("nested.slint");
+        assert!(files.iter().any(|p| p.ends_with(&want)), "files: {files:?}");
+        assert!(
+            keys.iter().any(|(key, _)| key == "Nested key"),
+            "nested @tr key was not scanned: {keys:?}"
+        );
     }
 
     #[test]

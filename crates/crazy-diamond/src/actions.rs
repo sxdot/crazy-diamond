@@ -7,7 +7,7 @@ use prism_core::manager::ItemPatch;
 use prism_core::model::{Category, DownloadItem, PostAction, Queue, Status};
 use slint::ComponentHandle;
 
-use crate::MainWindow;
+use crate::{MainWindow, RowMenuAction, SelectionAction, SideMenuAction};
 use crate::app::{app, open_folder, pick_folder};
 use crate::i18n;
 use crate::rows::{category_display_name, queue_display_name};
@@ -83,12 +83,12 @@ pub fn wire(main: &MainWindow) {
             let sel = a.list.selection();
             if sel.iter().any(|s| *s == id.as_str()) { sel } else { vec![id.to_string()] }
         };
-        act(&action, ids, &arg);
+        act(action, ids, &arg);
     });
     main.on_selection(|action| {
         let ids = app().list.selection();
         if !ids.is_empty() {
-            act(&action, ids, "");
+            act(row_action(action), ids, "");
         }
     });
     main.on_toggle_limiter(|| {
@@ -110,20 +110,20 @@ pub fn wire(main: &MainWindow) {
         let a = app();
         if let Some(id) = key.strip_prefix("cat:") {
             let Some(cat) = a.list.categories().into_iter().find(|c| c.id == id) else { return };
-            match action.as_str() {
-                "edit-category" => open_category(Some(cat)),
-                "open-category-folder" => {
+            match action {
+                SideMenuAction::EditCategory => open_category(Some(cat)),
+                SideMenuAction::OpenCategoryFolder => {
                     let dir = cat.save_dir.unwrap_or_else(|| a.core.settings().downloads.default_dir.clone());
                     open_folder(&dir);
                 }
-                "delete-category" => delete_category(&cat.id),
+                SideMenuAction::DeleteCategory => delete_category(&cat.id),
                 _ => {}
             }
         } else if let Some(id) = key.strip_prefix("queue:") {
-            match action.as_str() {
-                "start-queue" => a.core.start_queue(id),
-                "stop-queue" => a.core.stop_queue(id),
-                "delete-queue" => {
+            match action {
+                SideMenuAction::StartQueue => a.core.start_queue(id),
+                SideMenuAction::StopQueue => a.core.stop_queue(id),
+                SideMenuAction::DeleteQueue => {
                     if let Err(e) = a.core.delete_queue(id) {
                         say(i18n::t_with("Could not delete the queue: {e}", &[("e", format!("{e:#}"))]));
                     }
@@ -245,24 +245,38 @@ fn redownload_text(count: usize) -> String {
     i18n::tn("Starting over replaces the finished file on disk.", count as i64, &[])
 }
 
-fn act(action: &str, ids: Vec<String>, arg: &str) {
+fn row_action(action: SelectionAction) -> RowMenuAction {
+    match action {
+        SelectionAction::Open => RowMenuAction::Open,
+        SelectionAction::Toggle => RowMenuAction::Toggle,
+        SelectionAction::Copy => RowMenuAction::Copy,
+        SelectionAction::Resume => RowMenuAction::Resume,
+        SelectionAction::Pause => RowMenuAction::Pause,
+        SelectionAction::Restore => RowMenuAction::Restore,
+        SelectionAction::Delete => RowMenuAction::Delete,
+        SelectionAction::DeletePermanently => RowMenuAction::DeletePermanently,
+        SelectionAction::Properties => RowMenuAction::Properties,
+    }
+}
+
+fn act(action: RowMenuAction, ids: Vec<String>, arg: &str) {
     let a = app();
     let core = a.core.clone();
     let one = if ids.len() == 1 { a.list.item(&ids[0]) } else { None };
     match action {
-        "open" => {
+        RowMenuAction::Open => {
             for i in items(&ids).iter().filter(|i| i.status == Status::Completed).take(5) {
                 open_file(i);
             }
         }
-        "reveal" => {
+        RowMenuAction::Reveal => {
             if let Some(i) = items(&ids).first() {
                 reveal(i);
             }
         }
-        "resume" => core.start_items(&ids),
-        "pause" => core.pause_items(&ids),
-        "toggle" => {
+        RowMenuAction::Resume => core.start_items(&ids),
+        RowMenuAction::Pause => core.pause_items(&ids),
+        RowMenuAction::Toggle => {
             let list = items(&ids);
             if list.iter().any(|i| crate::rows::actions(i.status).1) {
                 core.pause_items(&ids);
@@ -270,7 +284,7 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
                 core.start_items(&ids);
             }
         }
-        "redownload" => {
+        RowMenuAction::Redownload => {
             let list = items(&ids);
             let on_disk = list.iter().any(|i| i.status == Status::Completed && i.path().exists());
             if on_disk {
@@ -282,14 +296,14 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
                 redownload(&ids);
             }
         }
-        "refresh-url" => {
+        RowMenuAction::RefreshUrl => {
             if let Some(i) = one {
                 a.main.set_p_url(i.url.as_str().into());
                 set_pending(Pending::RefreshUrl(i.id));
                 a.main.set_dialog("refresh-url".into());
             }
         }
-        "speed-limit" => {
+        RowMenuAction::SpeedLimit => {
             let list = items(&ids);
             let current = list.first().map(|i| i.speed_limit).unwrap_or(0);
             a.main.set_p_limit_kb((current / 1024) as i32);
@@ -297,7 +311,7 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
             set_pending(Pending::SpeedLimit(ids));
             a.main.set_dialog("speed-limit".into());
         }
-        "move-folder" => {
+        RowMenuAction::MoveFolder => {
             let start = items(&ids).first().map(|i| i.save_dir.display().to_string()).unwrap_or_default();
             pick_folder(start, move |dir| {
                 let (moved, failed) = app().core.move_to_folder(&ids, &PathBuf::from(&dir));
@@ -311,7 +325,7 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
                 });
             });
         }
-        "category" => {
+        RowMenuAction::Category => {
             let cat = arg.strip_prefix("cat:").unwrap_or(arg).to_string();
             for id in &ids {
                 let patch = ItemPatch { category: Some(cat.clone()), ..ItemPatch::default() };
@@ -320,34 +334,34 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
                 }
             }
         }
-        "queue" => {
+        RowMenuAction::Queue => {
             let q = arg.strip_prefix("queue:").map(str::to_string).filter(|q| !q.is_empty());
             core.assign_to_queue(&ids, q);
         }
-        "queue-up" => core.move_in_queue(&ids, -1),
-        "queue-down" => core.move_in_queue(&ids, 1),
-        "copy" => {
+        RowMenuAction::QueueUp => core.move_in_queue(&ids, -1),
+        RowMenuAction::QueueDown => core.move_in_queue(&ids, 1),
+        RowMenuAction::Copy => {
             let text = items(&ids).iter().map(|i| i.url.clone()).collect::<Vec<_>>().join("\n");
             let done = i18n::t(if ids.len() > 1 { "Links copied" } else { "Link copied" });
             copy_text(text, done);
         }
-        "copy-path" => {
+        RowMenuAction::CopyPath => {
             let list = items(&ids);
             if let Some(text) = finished_paths(&list) {
                 let count = list.iter().filter(|i| i.status == Status::Completed).count();
                 copy_text(text, i18n::t(if count > 1 { "File paths copied" } else { "File path copied" }));
             }
         }
-        "details" => {
+        RowMenuAction::Details => {
             if let Some(i) = one {
                 crate::windows::open_details(i.id);
             }
         }
-        "pin" => {
+        RowMenuAction::Pin => {
             let all = items(&ids).iter().all(|i| i.pinned);
             core.set_pinned(&ids, !all);
         }
-        "properties" => {
+        RowMenuAction::Properties => {
             if let Some(i) = one {
                 let m = &a.main;
                 m.set_p_name(i.file_name.as_str().into());
@@ -361,22 +375,22 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
                 m.set_dialog("properties".into());
             }
         }
-        "delete" | "delete-files" | "delete-permanent" => {
-            let permanent = action == "delete-permanent";
+        RowMenuAction::Delete | RowMenuAction::DeleteFiles | RowMenuAction::DeletePermanently => {
+            let permanent = matches!(action, RowMenuAction::DeletePermanently);
             // A plain Delete with confirmation turned off skips the dialog.
-            if action == "delete" && !core.settings().general.confirm_delete {
+            if matches!(action, RowMenuAction::Delete) && !core.settings().general.confirm_delete {
                 return delete(ids, false, false);
             }
             let what = delete_what(&items(&ids));
             let m = &a.main;
             m.set_d_text(delete_text(&what, permanent, core.settings().general.use_trash).into());
-            m.set_d_with_files(action == "delete-files");
+            m.set_d_with_files(matches!(action, RowMenuAction::DeleteFiles));
             m.set_d_permanent(permanent);
             set_pending(Pending::Delete { ids, permanent });
             m.set_dialog("delete".into());
         }
-        "restore" => core.restore_items(&ids),
-        "extract" => {
+        RowMenuAction::Restore => core.restore_items(&ids),
+        RowMenuAction::Extract => {
             let d = core.settings().downloads;
             for i in items(&ids).iter().filter(|i| i.status == Status::Completed) {
                 if crate::extract::kind_of(&i.file_name).is_some() {
@@ -384,11 +398,10 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
                 }
             }
         }
-        "tools" => {
+        RowMenuAction::Tools => {
             let paths = items(&ids).iter().filter(|i| i.status == Status::Completed).map(|i| i.path()).collect();
             crate::media_tools::open_with(paths);
         }
-        _ => tracing::warn!("unknown action {action}"),
     }
 }
 
@@ -717,6 +730,19 @@ mod tests {
         assert_eq!(finished_paths(&[a, c.clone(), b]), Some(format!("{one}\n{two}")));
         assert_eq!(finished_paths(&[c]), None);
         assert_eq!(finished_paths(&[]), None);
+    }
+
+    #[test]
+    fn selection_actions_map_to_the_same_row_actions() {
+        assert!(matches!(row_action(SelectionAction::Open), RowMenuAction::Open));
+        assert!(matches!(row_action(SelectionAction::Toggle), RowMenuAction::Toggle));
+        assert!(matches!(row_action(SelectionAction::Copy), RowMenuAction::Copy));
+        assert!(matches!(row_action(SelectionAction::Resume), RowMenuAction::Resume));
+        assert!(matches!(row_action(SelectionAction::Pause), RowMenuAction::Pause));
+        assert!(matches!(row_action(SelectionAction::Restore), RowMenuAction::Restore));
+        assert!(matches!(row_action(SelectionAction::Delete), RowMenuAction::Delete));
+        assert!(matches!(row_action(SelectionAction::DeletePermanently), RowMenuAction::DeletePermanently));
+        assert!(matches!(row_action(SelectionAction::Properties), RowMenuAction::Properties));
     }
 
     /// The four sidebar statuses are words of the current language.

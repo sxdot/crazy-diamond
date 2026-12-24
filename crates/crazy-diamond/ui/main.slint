@@ -8,6 +8,8 @@ import "fonts/JetBrainsMonoNerdFont-Medium.ttf";
 import "fonts/JetBrainsMonoNerdFont-Bold.ttf";
 import { LineEdit, ListView, SpinBox, CheckBox, ScrollView, ComboBox, TextEdit } from "std-widgets.slint";
 import { Theme, PButton, PProgress, Card, Caption, NavItem, Modal, Field } from "theme.slint";
+import { PopupMenuItem, PopupMenuSeparator, PopupMenuPanel } from "components/context_menu.slint";
+import { SelectionAction, SideMenuAction, RowMenuAction } from "types.slint";
 import { CaptureWindow, ZipRow } from "capture.slint";
 import { DetailsWindow, Segment, PeerRow, PeerRow } from "details.slint";
 import { VideoWindow, VideoChoice } from "video.slint";
@@ -62,98 +64,6 @@ export struct SideItem {
     icon: string,
 }
 
-// A right-click menu with a translucent background (see `appearance.menuOpacity`).
-component PopupMenuItem inherits Rectangle {
-    in property <string> label;
-    in property <bool> enabled: true;
-    in property <bool> submenu: false;
-    callback clicked();
-    // hovered-at(hovered, window-x, window-y): the owner uses the position to line a submenu up
-    // with this very item instead of with the top of the panel.
-    callback hovered-at(bool, length, length);
-
-    height: 30px;
-    border-radius: 4px;
-    background: touch.has-hover && root.enabled ? Theme.hover : transparent;
-
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 8px;
-        Text {
-            text: root.label;
-            color: root.enabled ? Theme.text : Theme.text-disabled;
-            font-size: Theme.text-base;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-            overflow: elide;
-        }
-        if root.submenu: Text {
-            text: "\u{203a}";
-            color: Theme.text-3;
-            font-size: Theme.text-lg;
-            vertical-alignment: center;
-        }
-    }
-    touch := TouchArea {
-        // Hover is tracked even when disabled, so a submenu does not close while the pointer
-        // rests on one of its greyed-out entries. Disabled clicks are ignored instead.
-        mouse-cursor: root.enabled ? pointer : default;
-        clicked => { if (root.enabled) { root.clicked(); } }
-        changed has-hover => {
-            root.hovered-at(self.has-hover, root.absolute-position.x, root.absolute-position.y);
-        }
-    }
-}
-
-component PopupMenuSeparator inherits Rectangle {
-    height: 1px;
-    background: Theme.border-subtle;
-}
-
-component PopupMenuPanel inherits Rectangle {
-    in property <length> panel-min-width: 220px;
-    in property <float> menu-opacity: 0.85;
-
-    width: max(root.panel-min-width, content.preferred-width);
-    // A window shorter than the menu shows the menu until the window ends and scrolls the rest.
-    height: min(content.preferred-height, self.max-height);
-    background: Theme.overlay.with-alpha(root.menu-opacity);
-    border-width: 1px;
-    border-color: Theme.border;
-    border-radius: Theme.radius-md;
-    drop-shadow-blur: 18px;
-    drop-shadow-offset-y: 6px;
-    drop-shadow-color: #00000099;
-
-    // How many child entries report hover. Their TouchAreas cover the panel's own one, so
-    // `hover-touch.has-hover` alone stays false while the pointer is over a menu entry.
-    in-out property <int> item-hover-count: 0;
-    // Whether the pointer is anywhere over the panel; a submenu stays open while it is.
-    out property <bool> panel-hover: hover-touch.has-hover || root.item-hover-count > 0;
-
-    // Swallow clicks on the panel padding, so they do not reach the click-away layer.
-    hover-touch := TouchArea {}
-
-    // Scrolls only when the window is shorter than the menu; no visible scrollbar on purpose.
-    flick := Flickable {
-        x: 0;
-        y: 0;
-        width: parent.width;
-        height: parent.height;
-        viewport-width: self.width;
-        viewport-height: content.preferred-height;
-        interactive: content.preferred-height > self.height;
-
-        content := VerticalLayout {
-            width: flick.viewport-width;
-            padding: 5px;
-            spacing: 1px;
-            @children
-        }
-    }
-}
-
 component DownloadRow inherits Rectangle {
     in property <Row> item;
     in property <[SideItem]> categories;
@@ -164,7 +74,7 @@ component DownloadRow inherits Rectangle {
     callback start();
     callback pause();
     // menu(action, arg): an entry of the right-click menu.
-    callback menu(string, string);
+    callback menu(RowMenuAction, string);
     // context-menu(id, trashed, done, archive, in-queue, pinned, x, y)
     callback context-menu(string, bool, bool, bool, bool, bool, length, length);
 
@@ -234,7 +144,7 @@ component DownloadRow inherits Rectangle {
             padding-bottom: 14px;
             if root.item.can-start && !root.item.trashed: PButton { icon: "\u{f04b}"; tip: @tr("Resume"); clicked => { root.start(); } }
             if root.item.can-pause: PButton { icon: "\u{f04c}"; tip: @tr("Pause"); clicked => { root.pause(); } }
-            if root.item.done && !root.item.trashed: PButton { icon: "\u{f07c}"; tip: @tr("Show in folder"); clicked => { root.menu("reveal", ""); } }
+            if root.item.done && !root.item.trashed: PButton { icon: "\u{f07c}"; tip: @tr("Show in folder"); clicked => { root.menu(RowMenuAction.Reveal, ""); } }
         }
     }
 }
@@ -256,9 +166,9 @@ component DownloadsPage inherits VerticalLayout {
     callback row-activate(string);
     callback start(string);
     callback pause(string);
-    callback row-menu(string, string, string);
+    callback row-menu(string, RowMenuAction, string);
     callback context-menu(string, bool, bool, bool, bool, bool, length, length);
-    callback selection(string);
+    callback selection(SelectionAction);
     callback pause-all();
     callback resume-all();
     callback toggle-limiter();
@@ -305,9 +215,9 @@ component DownloadsPage inherits VerticalLayout {
         Rectangle { horizontal-stretch: 1; }
         if root.view != "trash": HorizontalLayout {
             spacing: 6px;
-            PButton { icon: "\u{f04b}"; text: @tr("Resume"); active: root.selected-count > 0; clicked => { root.selection("resume"); } }
-            PButton { icon: "\u{f04c}"; text: @tr("Pause"); active: root.selected-count > 0; clicked => { root.selection("pause"); } }
-            PButton { icon: "\u{f1f8}"; text: @tr("Delete"); danger: true; active: root.selected-count > 0; clicked => { root.selection("delete"); } }
+            PButton { icon: "\u{f04b}"; text: @tr("Resume"); active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Resume); } }
+            PButton { icon: "\u{f04c}"; text: @tr("Pause"); active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Pause); } }
+            PButton { icon: "\u{f1f8}"; text: @tr("Delete"); danger: true; active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Delete); } }
             Rectangle { width: 6px; }
             PButton { text: @tr("Resume all"); clicked => { root.resume-all(); } }
             PButton { text: @tr("Pause all"); clicked => { root.pause-all(); } }
@@ -320,8 +230,8 @@ component DownloadsPage inherits VerticalLayout {
         }
         if root.view == "trash": HorizontalLayout {
             spacing: 6px;
-            PButton { text: @tr("Restore"); active: root.selected-count > 0; clicked => { root.selection("restore"); } }
-            PButton { text: @tr("Delete permanently"); danger: true; active: root.selected-count > 0; clicked => { root.selection("delete-permanent"); } }
+            PButton { text: @tr("Restore"); active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Restore); } }
+            PButton { text: @tr("Delete permanently"); danger: true; active: root.selected-count > 0; clicked => { root.selection(SelectionAction.DeletePermanently); } }
             PButton { text: @tr("Empty trash"); danger: true; active: root.rows.length > 0; clicked => { root.empty-trash(); } }
         }
         LineEdit {
@@ -335,12 +245,12 @@ component DownloadsPage inherits VerticalLayout {
         vertical-stretch: 1;
         keys := FocusScope {
             key-pressed(ev) => {
-                if (ev.text == Key.Delete) { root.selection("delete"); return accept; }
-                if (ev.text == Key.Return) { root.selection("open"); return accept; }
-                if (ev.text == " ") { root.selection("toggle"); return accept; }
+                if (ev.text == Key.Delete) { root.selection(SelectionAction.Delete); return accept; }
+                if (ev.text == Key.Return) { root.selection(SelectionAction.Open); return accept; }
+                if (ev.text == " ") { root.selection(SelectionAction.Toggle); return accept; }
                 if (ev.modifiers.control && (ev.text == "a" || ev.text == "A")) { root.select-all(); return accept; }
-                if (ev.modifiers.control && (ev.text == "c" || ev.text == "C")) { root.selection("copy"); return accept; }
-                if (ev.text == Key.F2) { root.selection("properties"); return accept; }
+                if (ev.modifiers.control && (ev.text == "c" || ev.text == "C")) { root.selection(SelectionAction.Copy); return accept; }
+                if (ev.text == Key.F2) { root.selection(SelectionAction.Properties); return accept; }
                 reject
             }
             if root.rows.length == 0: Text {
@@ -762,9 +672,9 @@ export component MainWindow inherits Window {
     callback set-view(string);
     callback row-click(string, bool, bool);
     callback row-activate(string);
-    callback row-menu(string, string, string);
+    callback row-menu(string, RowMenuAction, string);
     callback row-context(string);
-    callback selection(string);
+    callback selection(SelectionAction);
     callback select-all();
     callback search-changed(string);
     callback start(string);
@@ -773,7 +683,7 @@ export component MainWindow inherits Window {
     callback resume-all();
     callback toggle-limiter();
     callback empty-trash();
-    callback side-menu(string, string);
+    callback side-menu(SideMenuAction, string);
     callback new-category();
     callback edit-queue(string);
     callback start-queue(string);
@@ -1063,19 +973,19 @@ export component MainWindow inherits Window {
         x: min(root.menu-x, max(8px, root.width - self.width - 8px));
         y: min(root.menu-y, max(8px, root.height - self.height - 8px));
 
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Open"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "open", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Show in folder"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "reveal", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Copy file path"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "copy-path", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Extract here"); enabled: root.menu-done && root.menu-archive; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "extract", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Convert or make smaller…"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "tools", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Open"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Open, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Show in folder"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Reveal, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Copy file path"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.CopyPath, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Extract here"); enabled: root.menu-done && root.menu-archive; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Extract, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Convert or make smaller…"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Tools, ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Resume"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "resume", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Pause"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "pause", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Download again"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "redownload", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Refresh download address…"); enabled: !root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "refresh-url", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Speed limit…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "speed-limit", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Resume"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Resume, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Pause"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Pause, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Download again"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Redownload, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Refresh download address…"); enabled: !root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.RefreshUrl, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Speed limit…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.SpeedLimit, ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move to folder…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "move-folder", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move to folder…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.MoveFolder, ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem {
             label: @tr("Move to category");
             submenu: true;
@@ -1094,29 +1004,29 @@ export component MainWindow inherits Window {
             }
             clicked => { root.menu-sub = root.menu-sub == 2 ? 0 : 2; }
         }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move up in queue"); enabled: root.menu-in-queue; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue-up", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move down in queue"); enabled: root.menu-in-queue; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue-down", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move up in queue"); enabled: root.menu-in-queue; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.QueueUp, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Move down in queue"); enabled: root.menu-in-queue; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.QueueDown, ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Copy link"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "copy", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Details"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "details", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: root.menu-pinned ? @tr("Stop keeping in list") : @tr("Keep in list"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "pin", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Properties…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "properties", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Copy link"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Copy, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Details"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Details, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: root.menu-pinned ? @tr("Stop keeping in list") : @tr("Keep in list"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Pin, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Properties…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Properties, ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Delete"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "delete", ""); } }
-        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Delete with files…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "delete-files", ""); } }
-        if root.menu-kind == 0 && root.menu-trashed: PopupMenuItem { label: @tr("Restore"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "restore", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Delete"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Delete, ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Delete with files…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.DeleteFiles, ""); } }
+        if root.menu-kind == 0 && root.menu-trashed: PopupMenuItem { label: @tr("Restore"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Restore, ""); } }
         if root.menu-kind == 0 && root.menu-trashed: PopupMenuSeparator {}
-        if root.menu-kind == 0 && root.menu-trashed: PopupMenuItem { label: @tr("Delete permanently…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "delete-permanent", ""); } }
+        if root.menu-kind == 0 && root.menu-trashed: PopupMenuItem { label: @tr("Delete permanently…"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.DeletePermanently, ""); } }
 
-        if root.menu-kind == 1: PopupMenuItem { label: @tr("Edit category…"); clicked => { root.menu-open = false; root.side-menu("edit-category", root.menu-key); } }
-        if root.menu-kind == 1: PopupMenuItem { label: @tr("Open folder"); clicked => { root.menu-open = false; root.side-menu("open-category-folder", root.menu-key); } }
+        if root.menu-kind == 1: PopupMenuItem { label: @tr("Edit category…"); clicked => { root.menu-open = false; root.side-menu(SideMenuAction.EditCategory, root.menu-key); } }
+        if root.menu-kind == 1: PopupMenuItem { label: @tr("Open folder"); clicked => { root.menu-open = false; root.side-menu(SideMenuAction.OpenCategoryFolder, root.menu-key); } }
         if root.menu-kind == 1: PopupMenuSeparator {}
-        if root.menu-kind == 1: PopupMenuItem { label: @tr("Delete category"); enabled: !root.menu-builtin; clicked => { root.menu-open = false; root.side-menu("delete-category", root.menu-key); } }
+        if root.menu-kind == 1: PopupMenuItem { label: @tr("Delete category"); enabled: !root.menu-builtin; clicked => { root.menu-open = false; root.side-menu(SideMenuAction.DeleteCategory, root.menu-key); } }
 
-        if root.menu-kind == 2: PopupMenuItem { label: root.menu-running ? @tr("Stop queue") : @tr("Start queue"); clicked => { root.menu-open = false; root.side-menu(root.menu-running ? "stop-queue" : "start-queue", root.menu-key); } }
+        if root.menu-kind == 2: PopupMenuItem { label: root.menu-running ? @tr("Stop queue") : @tr("Start queue"); clicked => { root.menu-open = false; root.side-menu(root.menu-running ? SideMenuAction.StopQueue : SideMenuAction.StartQueue, root.menu-key); } }
         if root.menu-kind == 2: PopupMenuItem { label: @tr("Manage queues…"); clicked => { root.menu-open = false; root.page = 1; } }
         if root.menu-kind == 2: PopupMenuSeparator {}
-        if root.menu-kind == 2: PopupMenuItem { label: @tr("Delete queue"); enabled: !root.menu-builtin; clicked => { root.menu-open = false; root.side-menu("delete-queue", root.menu-key); } }
+        if root.menu-kind == 2: PopupMenuItem { label: @tr("Delete queue"); enabled: !root.menu-builtin; clicked => { root.menu-open = false; root.side-menu(SideMenuAction.DeleteQueue, root.menu-key); } }
     }
     submenu-categories := PopupMenuPanel {
         visible: root.menu-open && root.menu-sub == 1;
@@ -1135,7 +1045,7 @@ export component MainWindow inherits Window {
                 submenu-categories.item-hover-count = max(0,
                     submenu-categories.item-hover-count + (h ? 1 : -1));
             }
-            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "category", c.key); }
+            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Category, c.key); }
         }
     }
     submenu-queues := PopupMenuPanel {
@@ -1155,7 +1065,7 @@ export component MainWindow inherits Window {
                 submenu-queues.item-hover-count = max(0,
                     submenu-queues.item-hover-count + (h ? 1 : -1));
             }
-            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue", q.key); }
+            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Queue, q.key); }
         }
         PopupMenuSeparator {}
         PopupMenuItem {
@@ -1165,7 +1075,7 @@ export component MainWindow inherits Window {
                 submenu-queues.item-hover-count = max(0,
                     submenu-queues.item-hover-count + (h ? 1 : -1));
             }
-            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "queue", ""); }
+            clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, RowMenuAction.Queue, ""); }
         }
     }
 

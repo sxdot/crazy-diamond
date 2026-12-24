@@ -1,0 +1,93 @@
+import { Theme } from "../theme.slint";
+
+// A right-click menu with a translucent background (see `appearance.menuOpacity`).
+export component PopupMenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> submenu: false;
+    callback clicked();
+    // hovered-at(hovered, window-x, window-y): the owner uses the position to line a submenu up
+    // with this very item instead of with the top of the panel.
+    callback hovered-at(bool, length, length);
+
+    height: 30px;
+    border-radius: 4px;
+    background: touch.has-hover && root.enabled ? Theme.hover : transparent;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: root.label;
+            color: root.enabled ? Theme.text : Theme.text-disabled;
+            font-size: Theme.text-base;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        if root.submenu: Text {
+            text: "\u{203a}";
+            color: Theme.text-3;
+            font-size: Theme.text-lg;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        // Hover is tracked even when disabled, so a submenu does not close while the pointer
+        // rests on one of its greyed-out entries. Disabled clicks are ignored instead.
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { if (root.enabled) { root.clicked(); } }
+        changed has-hover => {
+            root.hovered-at(self.has-hover, root.absolute-position.x, root.absolute-position.y);
+        }
+    }
+}
+
+export component PopupMenuSeparator inherits Rectangle {
+    height: 1px;
+    background: Theme.border-subtle;
+}
+
+export component PopupMenuPanel inherits Rectangle {
+    in property <length> panel-min-width: 220px;
+    in property <float> menu-opacity: 0.85;
+
+    width: max(root.panel-min-width, content.preferred-width);
+    // A window shorter than the menu shows the menu until the window ends and scrolls the rest.
+    height: min(content.preferred-height, self.max-height);
+    background: Theme.overlay.with-alpha(root.menu-opacity);
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: Theme.radius-md;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: #00000099;
+
+    // How many child entries report hover. Their TouchAreas cover the panel's own one, so
+    // `hover-touch.has-hover` alone stays false while the pointer is over a menu entry.
+    in-out property <int> item-hover-count: 0;
+    // Whether the pointer is anywhere over the panel; a submenu stays open while it is.
+    out property <bool> panel-hover: hover-touch.has-hover || root.item-hover-count > 0;
+
+    // Swallow clicks on the panel padding, so they do not reach the click-away layer.
+    hover-touch := TouchArea {}
+
+    // Scrolls only when the window is shorter than the menu; no visible scrollbar on purpose.
+    flick := Flickable {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.width;
+        viewport-height: content.preferred-height;
+        interactive: content.preferred-height > self.height;
+
+        content := VerticalLayout {
+            width: flick.viewport-width;
+            padding: 5px;
+            spacing: 1px;
+            @children
+        }
+    }
+}
