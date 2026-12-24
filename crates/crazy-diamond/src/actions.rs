@@ -60,6 +60,10 @@ pub fn wire(main: &MainWindow) {
         app().list.click(&id, ctrl, shift);
         refresh_selection();
     });
+    main.on_row_context(|id| {
+        app().list.context(&id);
+        refresh_selection();
+    });
     main.on_select_all(|| {
         app().list.select_all();
         refresh_selection();

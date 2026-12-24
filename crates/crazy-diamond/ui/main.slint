@@ -763,6 +763,7 @@ export component MainWindow inherits Window {
     callback row-click(string, bool, bool);
     callback row-activate(string);
     callback row-menu(string, string, string);
+    callback row-context(string);
     callback selection(string);
     callback select-all();
     callback search-changed(string);
@@ -927,6 +928,7 @@ export component MainWindow inherits Window {
                     pause(id) => { root.pause(id); }
                     row-menu(id, a, x) => { root.row-menu(id, a, x); }
                     context-menu(id, trashed, done, archive, inQueue, pinned, x, y) => {
+                        root.row-context(id);
                         root.menu-kind = 0;
                         root.menu-key = id;
                         root.menu-trashed = trashed;

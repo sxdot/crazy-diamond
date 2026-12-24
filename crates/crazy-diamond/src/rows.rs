@@ -283,11 +283,6 @@ impl List {
         self.order.borrow().iter().filter(|i| sel.contains(*i)).cloned().collect()
     }
 
-    pub fn selected_items(&self) -> Vec<DownloadItem> {
-        let items = self.items.borrow();
-        self.selection().iter().filter_map(|i| items.get(i).cloned()).collect()
-    }
-
     fn paint_selection(&self) {
         let sel = self.selected.borrow();
         for (i, mut row) in self.model.iter().enumerate() {
@@ -588,6 +583,43 @@ pub fn eta(secs: u64) -> String {
 mod tests {
     use super::*;
 
+    /// Three rows in list order a, b, c (default view sorts by `added_at` descending).
+    fn three_items() -> [DownloadItem; 3] {
+        [
+            DownloadItem {
+                id: "a".into(),
+                url: "https://example.com/a.mp4".into(),
+                file_name: "a.mp4".into(),
+                added_at: 30,
+                ..DownloadItem::default()
+            },
+            DownloadItem {
+                id: "b".into(),
+                url: "https://example.com/b.mp4".into(),
+                file_name: "b.mp4".into(),
+                added_at: 20,
+                ..DownloadItem::default()
+            },
+            DownloadItem {
+                id: "c".into(),
+                url: "https://example.com/c.mp4".into(),
+                file_name: "c.mp4".into(),
+                added_at: 10,
+                ..DownloadItem::default()
+            },
+        ]
+    }
+
+    /// `(row.id, row.selected)` for every visible row, in list order.
+    fn selected_flags(list: &List) -> Vec<(String, bool)> {
+        (0..list.model().row_count())
+            .map(|i| {
+                let row = list.model().row_data(i).unwrap();
+                (row.id.as_str().to_string(), row.selected)
+            })
+            .collect()
+    }
+
     #[test]
     fn formats() {
         assert_eq!(bytes(512), "512 B");
@@ -596,6 +628,61 @@ mod tests {
         assert_eq!(size_text(5, Some(10)), "5 B / 10 B");
         assert_eq!(fraction(5, Some(10)), 0.5);
         assert_eq!(host("https://example.com/a.zip"), "example.com");
+    }
+
+    #[test]
+    fn context_selects_an_unselected_row_alone() {
+        let list = List::new();
+        list.reset(&three_items());
+        list.click("a", false, false);
+        list.context("b");
+        assert_eq!(list.selection(), ["b"]);
+        assert_eq!(
+            selected_flags(&list),
+            [("a".to_string(), false), ("b".to_string(), true), ("c".to_string(), false)]
+        );
+    }
+
+    #[test]
+    fn context_keeps_a_selection_that_holds_the_row() {
+        let list = List::new();
+        list.reset(&three_items());
+        list.click("a", false, false);
+        list.click("b", true, false);
+        assert_eq!(list.selection(), ["a", "b"]);
+        list.context("a");
+        assert_eq!(list.selection(), ["a", "b"]);
+        assert_eq!(
+            selected_flags(&list),
+            [("a".to_string(), true), ("b".to_string(), true), ("c".to_string(), false)]
+        );
+    }
+
+    #[test]
+    fn context_replaces_a_selection_that_does_not_hold_the_row() {
+        let list = List::new();
+        list.reset(&three_items());
+        list.click("a", false, false);
+        list.click("b", true, false);
+        list.context("c");
+        assert_eq!(list.selection(), ["c"]);
+        assert_eq!(
+            selected_flags(&list),
+            [("a".to_string(), false), ("b".to_string(), false), ("c".to_string(), true)]
+        );
+    }
+
+    #[test]
+    fn context_on_a_single_selected_row_is_a_no_op() {
+        let list = List::new();
+        list.reset(&three_items());
+        list.click("b", false, false);
+        list.context("b");
+        assert_eq!(list.selection(), ["b"]);
+        assert_eq!(
+            selected_flags(&list),
+            [("a".to_string(), false), ("b".to_string(), true), ("c".to_string(), false)]
+        );
     }
 
     /// A built-in name is translated only while it is still the canonical one: a rename is the
