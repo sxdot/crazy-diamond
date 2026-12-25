@@ -228,6 +228,14 @@ fn speed_limit_text(list: &[DownloadItem]) -> String {
     }
 }
 
+/// The full paths of the finished downloads among `list`, one per line; `None` when none has
+/// finished, since an unfinished download has no file at its final path yet.
+fn finished_paths(list: &[DownloadItem]) -> Option<String> {
+    let paths: Vec<String> =
+        list.iter().filter(|i| i.status == Status::Completed).map(|i| i.path().display().to_string()).collect();
+    (!paths.is_empty()).then(|| paths.join("\n"))
+}
+
 /// The "download again" warning: one finished file, or several.
 fn redownload_text(count: usize) -> String {
     i18n::tn("Starting over replaces the finished file on disk.", count as i64, &[])
@@ -318,6 +326,13 @@ fn act(action: &str, ids: Vec<String>, arg: &str) {
             let text = items(&ids).iter().map(|i| i.url.clone()).collect::<Vec<_>>().join("\n");
             let done = i18n::t(if ids.len() > 1 { "Links copied" } else { "Link copied" });
             copy_text(text, done);
+        }
+        "copy-path" => {
+            let list = items(&ids);
+            if let Some(text) = finished_paths(&list) {
+                let count = list.iter().filter(|i| i.status == Status::Completed).count();
+                copy_text(text, i18n::t(if count > 1 { "File paths copied" } else { "File path copied" }));
+            }
         }
         "details" => {
             if let Some(i) = one {
@@ -642,6 +657,27 @@ mod tests {
 
     fn queue(name: &str) -> Queue {
         Queue { id: "main".into(), name: name.into(), builtin: true, ..Queue::default() }
+    }
+
+    /// "Copy file path" copies the full path of each finished download, one per line, and
+    /// skips downloads that have not finished.
+    #[test]
+    fn finished_paths_skip_unfinished_downloads() {
+        let mut a = item("a", "one.zip");
+        a.save_dir = PathBuf::from("/home/me/Downloads");
+        a.status = Status::Completed;
+        let mut b = item("b", "two.iso");
+        b.save_dir = PathBuf::from("/srv/files");
+        b.status = Status::Completed;
+        let mut c = item("c", "three.mkv");
+        c.save_dir = PathBuf::from("/home/me/Videos");
+        c.status = Status::Downloading;
+        let one = PathBuf::from("/home/me/Downloads").join("one.zip").display().to_string();
+        let two = PathBuf::from("/srv/files").join("two.iso").display().to_string();
+        assert_eq!(finished_paths(&[a.clone()]), Some(one.clone()));
+        assert_eq!(finished_paths(&[a, c.clone(), b]), Some(format!("{one}\n{two}")));
+        assert_eq!(finished_paths(&[c]), None);
+        assert_eq!(finished_paths(&[]), None);
     }
 
     /// The four sidebar statuses are words of the current language.

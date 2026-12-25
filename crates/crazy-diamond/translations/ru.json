@@ -48,6 +48,8 @@
     "other": "Скопировано {count} ссылки"
   },
   "Link copied": "Ссылка скопирована",
+  "File path copied": "Путь к файлу скопирован",
+  "File paths copied": "Пути к файлам скопированы",
   "Could not move to queue": "Не удалось переместить в очередь",
   "Could not reorder": "Не удалось изменить порядок",
   "Could not open the torrent": "Не удалось открыть торрент",
@@ -165,6 +167,7 @@
   "Opera first offers its free “{addon}” add-on: add it, then come back to the page.": "Opera сначала предложит своё бесплатное дополнение «{addon}»: добавьте его, затем вернитесь на страницу.",
   "The store page opens in {browser}.": "Страница магазина откроется в {browser}.",
   "Copy link": "Скопировать ссылку",
+  "Copy file path": "Скопировать путь к файлу",
   "Open in {browser}": "Открыть в {browser}",
   "The blue button at the top right of the store page. It's free.": "Синяя кнопка в правом верхнем углу страницы магазина. Она бесплатная.",
   "Confirm with “{button}”": "Подтвердите кнопкой «{button}»",

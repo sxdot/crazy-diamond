@@ -1062,6 +1062,7 @@ export component MainWindow inherits Window {
 
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Open"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "open", ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Show in folder"); clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "reveal", ""); } }
+        if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Copy file path"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "copy-path", ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Extract here"); enabled: root.menu-done && root.menu-archive; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "extract", ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuItem { label: @tr("Convert or make smaller…"); enabled: root.menu-done; clicked => { root.menu-open = false; root.menu-sub = 0; root.row-menu(root.menu-key, "tools", ""); } }
         if root.menu-kind == 0 && !root.menu-trashed: PopupMenuSeparator {}
