@@ -509,15 +509,50 @@ fn redownload(ids: &[String]) {
 /// Copy `text` to the clipboard, then report `done` (already translated) or the failure.
 pub fn copy_text(text: String, done: impl Into<String>) {
     let done = done.into();
-    // arboard talks to the display server; keep it off the UI thread.
-    std::thread::spawn(move || {
-        let result = arboard::Clipboard::new().and_then(|mut c| c.set_text(text));
-        let msg = match result {
-            Ok(()) => done,
-            Err(e) => i18n::t_with("Could not copy: {e}", &[("e", e.to_string())]),
-        };
-        let _ = slint::invoke_from_event_loop(move || say(msg));
-    });
+    if clipboard_thread().send((text, done)).is_err() {
+        say(i18n::t_with("Could not copy: {e}", &[("e", "the clipboard is unavailable".to_string())]));
+    }
+}
+
+type CopyJob = (String, String);
+
+/// One thread owns the app's clipboard for as long as the app runs. On Linux the copied text
+/// lives in the process that copied it: through X11 (and Xwayland) arboard serves it only while
+/// a `Clipboard` is alive, and dropping the last one hands it to a clipboard manager if there is
+/// one, which many Wayland desktops lack. A `Clipboard` made per copy and dropped straight away
+/// therefore left the clipboard unchanged. On Wayland arboard uses the data-control protocol
+/// when the compositor offers it. The thread also keeps arboard's display-server calls off the
+/// UI thread.
+fn clipboard_thread() -> &'static std::sync::mpsc::Sender<CopyJob> {
+    static SENDER: std::sync::OnceLock<std::sync::mpsc::Sender<CopyJob>> = std::sync::OnceLock::new();
+    SENDER.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<CopyJob>();
+        let spawned = std::thread::Builder::new().name("crazy-diamond-clipboard".into()).spawn(move || {
+            let mut clipboard: Option<arboard::Clipboard> = None;
+            for (text, done) in rx {
+                if clipboard.is_none() {
+                    clipboard = arboard::Clipboard::new().map_err(|e| tracing::warn!("clipboard unavailable: {e}")).ok();
+                }
+                let result = match clipboard.as_mut() {
+                    Some(c) => c.set_text(text).map_err(|e| e.to_string()),
+                    None => Err("no clipboard".to_string()),
+                };
+                let msg = match result {
+                    Ok(()) => done,
+                    Err(e) => {
+                        // Start over with a fresh connection next time.
+                        clipboard = None;
+                        i18n::t_with("Could not copy: {e}", &[("e", e)])
+                    }
+                };
+                let _ = slint::invoke_from_event_loop(move || say(msg));
+            }
+        });
+        if let Err(e) = spawned {
+            tracing::error!("could not start the clipboard thread: {e}");
+        }
+        tx
+    })
 }
 
 /// Open a finished file with the desktop's default app.

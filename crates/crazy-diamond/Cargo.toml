@@ -37,7 +37,7 @@ zstd = "0.14"
 bzip2 = "0.6"
 cab = "0.6"
 trash = "5"
-arboard = { version = "3.6", default-features = false }
+arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
 
 # Linux: Qt look, the desktop's file chooser (portal) and a StatusNotifierItem tray.
 [target.'cfg(target_os = "linux")'.dependencies]
