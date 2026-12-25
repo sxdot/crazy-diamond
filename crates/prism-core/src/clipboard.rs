@@ -9,6 +9,12 @@ use std::time::Duration;
 /// A URL qualifies when its path ends with one of `extensions`, or it is a magnet link.
 /// At most 200 URLs are returned (pasting a huge list is the batch dialog's job).
 pub fn extract_urls(text: &str, extensions: &[String]) -> Vec<String> {
+    extract_urls_or(text, extensions, &|_| false)
+}
+
+/// [`extract_urls`], also taking the links `claimed` says are downloads without an extension
+/// (a file host's page, a folder that a link plugin knows).
+pub fn extract_urls_or(text: &str, extensions: &[String], claimed: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut out = Vec::new();
     for token in
         text.split(|c: char| c.is_whitespace() || c == '"' || c == '\'' || c == '<' || c == '>')
@@ -26,6 +32,8 @@ pub fn extract_urls(text: &str, extensions: &[String]) -> Vec<String> {
             if let Some((_, ext)) = last.rsplit_once('.')
                 && extensions.iter().any(|e| extension_matches(e, ext))
             {
+                out.push(token.to_string());
+            } else if claimed(token) {
                 out.push(token.to_string());
             }
         }
@@ -57,6 +65,16 @@ impl ClipboardMonitor {
     pub fn spawn<E, F>(extensions: E, on_urls: F) -> Self
     where
         E: Fn() -> Option<Vec<String>> + Send + 'static,
+        F: Fn(Vec<String>) + Send + 'static,
+    {
+        Self::spawn_with(extensions, |_: &str| false, on_urls)
+    }
+
+    /// [`Self::spawn`], also taking the links `claimed` accepts (see [`extract_urls_or`]).
+    pub fn spawn_with<E, C, F>(extensions: E, claimed: C, on_urls: F) -> Self
+    where
+        E: Fn() -> Option<Vec<String>> + Send + 'static,
+        C: Fn(&str) -> bool + Send + 'static,
         F: Fn(Vec<String>) + Send + 'static,
     {
         let stop = Arc::new(AtomicBool::new(false));
@@ -94,7 +112,7 @@ impl ClipboardMonitor {
                     last = text;
                     // `None` means monitoring is switched off in settings right now.
                     let Some(exts) = extensions() else { continue };
-                    let urls = extract_urls(&last, &exts);
+                    let urls = extract_urls_or(&last, &exts, &claimed);
                     if !urls.is_empty() {
                         on_urls(urls);
                     }

@@ -15,6 +15,10 @@ path = "src/main.rs"
 prism-core = { workspace = true }
 prism-torrent = { path = "../prism-torrent" }
 prism-native-host = { path = "../prism-native-host" }
+crazy-diamond-plugins = { path = "../crazy-diamond-plugins" }
+tokio-util = { workspace = true }
+# Captcha pictures, decoded for the captcha window.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 slint = { version = "1.14", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility"] }
 tokio = { workspace = true }
 anyhow = { workspace = true }

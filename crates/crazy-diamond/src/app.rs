@@ -167,4 +167,5 @@ pub fn retranslate() {
     crate::statistics::retranslate();
     crate::mini::retranslate();
     crate::browser::refresh_status();
+    crate::plugins::retranslate();
 }

@@ -13,6 +13,7 @@ pub mod events;
 pub mod grabber;
 pub mod huggingface;
 pub mod ipc;
+pub mod link_plugins;
 pub mod manager;
 pub mod media;
 pub mod model;

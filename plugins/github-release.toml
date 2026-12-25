@@ -1,0 +1,48 @@
+# A GitHub release page: its files, through GitHub's public REST API
+# (https://docs.github.com/en/rest/releases/releases). Without an account GitHub allows 60
+# requests an hour; an account with a personal access token as its password raises that.
+[plugin]
+id = "github-release"
+name = "GitHub releases"
+version = "1.0.0"
+type = "crawler"
+domains = ["github.com"]
+url_pattern = '^https?://(?:www\.)?github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)/releases/(?:tag/(?P<tag>[^/?#]+)|(?P<latest>latest))/?(?:[?#].*)?$'
+description = "Every file of a release (github.com/owner/repo/releases/tag/… or …/releases/latest)."
+
+[limits]
+min_interval_ms = 1000
+
+[[crawl.steps]]
+when = "tag"
+url = "https://api.github.com/repos/{{owner}}/{{repo}}/releases/tags/{{tag}}"
+headers = { Accept = "application/vnd.github+json", "X-GitHub-Api-Version" = "2022-11-28" }
+auth = true
+abort_if_contains = ["API rate limit exceeded"]
+offline_if_status = [404]
+extract = [
+  { var = "release", json = "$.name", default = "{{tag}}" },
+  { var = "assets", json = "$.assets[*].browser_download_url", multiple = true },
+  { var = "names", json = "$.assets[*].name", multiple = true },
+  { var = "sizes", json = "$.assets[*].size", multiple = true },
+]
+
+[[crawl.steps]]
+when = "latest"
+url = "https://api.github.com/repos/{{owner}}/{{repo}}/releases/latest"
+headers = { Accept = "application/vnd.github+json", "X-GitHub-Api-Version" = "2022-11-28" }
+auth = true
+abort_if_contains = ["API rate limit exceeded"]
+offline_if_status = [404]
+extract = [
+  { var = "release", json = "$.name", default = "latest" },
+  { var = "assets", json = "$.assets[*].browser_download_url", multiple = true },
+  { var = "names", json = "$.assets[*].name", multiple = true },
+  { var = "sizes", json = "$.assets[*].size", multiple = true },
+]
+
+[crawl.output]
+package_name = "{{repo}} {{release}}"
+urls = "{{assets}}"
+filenames = "{{names}}"
+sizes = "{{sizes}}"

@@ -20,6 +20,7 @@ mod languages;
 mod media_tools;
 mod models;
 mod mini;
+mod plugins;
 mod extract;
 mod statistics;
 mod tray;
@@ -52,6 +53,8 @@ fn main() -> Result<()> {
         .enable_all()
         .build()?;
     let core = rt.block_on(Core::start(CoreOptions::default()))?;
+    // Link plugins before anything is added: folders and file hosts' pages go through them.
+    plugins::install(&core, rt.handle());
     // Listen before anything else: the browser extension that started us sends its request as soon
     // as the core answers, well before the windows below exist. Events wait here until then.
     let mut events = core.subscribe();
@@ -200,6 +203,10 @@ fn apply_inner(event: CoreEvent) {
             app::notify(&i18n::t("Download finished"), &item.file_name);
             lists::completed(&item);
             extract::on_completed(&item);
+            plugins::lifecycle(crazy_diamond_plugins::LifecycleEvent::FileComplete {
+                url: item.url.clone(),
+                path: item.path().display().to_string(),
+            });
         }
         CoreEvent::Failed(item) => {
             // The core stores the rendered error chain, so there is no `{e:#}` left to expand.
@@ -215,7 +222,17 @@ fn apply_inner(event: CoreEvent) {
             app::notify(&i18n::t("Download failed"), &format!("{}\n{why}", item.file_name));
         }
         CoreEvent::QueueFinished { name, .. } => {
-            a.main.set_message(i18n::t_with("Queue {name} finished", &[("name", name)]).into());
+            a.main.set_message(i18n::t_with("Queue {name} finished", &[("name", name.clone())]).into());
+            plugins::lifecycle(crazy_diamond_plugins::LifecycleEvent::QueueEmpty { queue: name });
+        }
+        CoreEvent::LinkProblem { url, message } => {
+            a.main.set_message(
+                match message {
+                    None => i18n::t_with("No links found behind {url}", &[("url", url)]),
+                    Some(e) => i18n::t_with("Could not open {url}: {e}", &[("url", url), ("e", e)]),
+                }
+                .into(),
+            );
         }
         CoreEvent::BatchRequested(info) => lists::open_batch(info),
         CoreEvent::Grabber { project_id, event } => grab::event(&project_id, event),

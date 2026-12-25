@@ -1,0 +1,39 @@
+# A file on Pixeldrain, through its documented public API (https://pixeldrain.com/api).
+# An account is optional: put the API key from pixeldrain.com/user/api_keys in the password
+# field (the user name stays empty) and it is sent as HTTP Basic credentials.
+[plugin]
+id = "pixeldrain"
+name = "Pixeldrain"
+version = "1.0.0"
+type = "hoster"
+domains = ["pixeldrain.com"]
+url_pattern = '^https?://(?:www\.)?pixeldrain\.com/(?:u|api/file)/(?P<id>[A-Za-z0-9]+)(?:[/?#].*)?$'
+description = "pixeldrain.com/u/… file pages."
+
+[limits]
+max_concurrent_downloads = 3
+min_interval_ms = 500
+resumable = true
+
+[check]
+url = "https://pixeldrain.com/api/file/{{id}}/info"
+auth = true
+offline_if_status = [404]
+extract = { filename = { json = "$.name" }, size_bytes = { json = "$.size" } }
+
+[[resolve.steps]]
+url = "https://pixeldrain.com/api/file/{{id}}/info"
+auth = true
+offline_if_status = [404]
+# Pixeldrain asks anonymous visitors of a busy file to solve a captcha in the browser.
+abort_if_contains = ["captcha_required"]
+extract = [
+  { var = "filename", json = "$.name" },
+  { var = "size", json = "$.size", default = "" },
+]
+
+[resolve.output]
+direct_url = "https://pixeldrain.com/api/file/{{id}}?download"
+filename = "{{filename}}"
+size_bytes = "{{size}}"
+auth = true

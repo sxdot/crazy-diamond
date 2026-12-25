@@ -1,0 +1,36 @@
+{
+  "url": "https://api.github.com/repos/BurntSushi/ripgrep/releases/174041155",
+  "html_url": "https://github.com/BurntSushi/ripgrep/releases/tag/14.1.1",
+  "id": 174041155,
+  "tag_name": "14.1.1",
+  "name": "14.1.1",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2024-09-09T02:28:54Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/191355384",
+      "id": 191355384,
+      "name": "ripgrep-14.1.1-aarch64-apple-darwin.tar.gz",
+      "content_type": "application/x-gtar",
+      "size": 1787248,
+      "browser_download_url": "https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-aarch64-apple-darwin.tar.gz"
+    },
+    {
+      "url": "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/191355383",
+      "id": 191355383,
+      "name": "ripgrep-14.1.1-aarch64-apple-darwin.tar.gz.sha256",
+      "content_type": "application/octet-stream",
+      "size": 123,
+      "browser_download_url": "https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-aarch64-apple-darwin.tar.gz.sha256"
+    },
+    {
+      "url": "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/191354198",
+      "id": 191354198,
+      "name": "ripgrep-14.1.1-aarch64-unknown-linux-gnu.tar.gz",
+      "content_type": "application/x-gtar",
+      "size": 2047405,
+      "browser_download_url": "https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-aarch64-unknown-linux-gnu.tar.gz"
+    }
+  ]
+}

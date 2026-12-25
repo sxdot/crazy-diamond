@@ -1,0 +1,174 @@
+import { LineEdit, ListView, CheckBox, TextEdit } from "std-widgets.slint";
+import { Theme, PButton, Caption, Card, Field } from "theme.slint";
+
+// One plugin in the list: its name, what it is, and whether it is on.
+export struct PluginRow {
+    on: bool,
+    name: string,
+    detail: string,
+}
+
+// One account or browser session on a host.
+export struct AccountRow {
+    host: string,
+    detail: string,
+}
+
+// Settings › Plugins › "Plugins and accounts…": plugins on or off, and the user's own accounts
+// and browser cookies for file hosts.
+export component PluginsWindow inherits Window {
+    default-font-family: Theme.ui-font;
+    title: @tr("Plugins and accounts · Crazy Diamond");
+    icon: @image-url("icon.svg");
+    preferred-width: 800px;
+    preferred-height: 680px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <[PluginRow]> plugins;
+    in property <string> problems;
+    in property <[AccountRow]> accounts;
+    in property <int> selected: -1;
+    in-out property <string> host;
+    in-out property <string> username;
+    in-out property <string> password;
+    in-out property <string> cookies;
+    in property <string> info;
+    in property <bool> busy;
+
+    callback toggle(int, bool);
+    callback pick(int);
+    callback add();
+    callback save();
+    callback remove();
+    callback import-cookies();
+    callback sign-in();
+    callback close();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Caption { text: @tr("PLUGINS"); }
+        if root.problems != "": Text { text: root.problems; color: Theme.danger; wrap: word-wrap; }
+        Card {
+            height: 190px;
+            ListView {
+                for p[i] in root.plugins: HorizontalLayout {
+                    height: 40px;
+                    padding-left: 10px;
+                    padding-right: 12px;
+                    spacing: 8px;
+                    CheckBox { checked: p.on; toggled => { root.toggle(i, self.checked); } }
+                    Text { text: p.name; color: Theme.text; vertical-alignment: center; width: 200px; overflow: elide; }
+                    Text { text: p.detail; color: Theme.text-3; font-size: Theme.text-sm; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                }
+            }
+        }
+        Caption { text: @tr("ACCOUNTS AND COOKIES"); }
+        Text {
+            text: @tr("Your own account or your browser's session for a host. It is used for every link of that host until Crazy Diamond closes.");
+            color: Theme.text-3;
+            font-size: Theme.text-sm;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
+            Card {
+                width: 230px;
+                ListView {
+                    for a[i] in root.accounts: Rectangle {
+                        height: 44px;
+                        background: i == root.selected ? Theme.overlay : (t.has-hover ? Theme.hover : transparent);
+                        t := TouchArea { mouse-cursor: pointer; clicked => { root.pick(i); } }
+                        VerticalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            alignment: LayoutAlignment.center;
+                            Text { text: a.host; color: Theme.text; overflow: elide; }
+                            Text { text: a.detail; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+                Field {
+                    label: @tr("Host (for example pixeldrain.com)");
+                    LineEdit { text <=> root.host; }
+                }
+                Field {
+                    label: @tr("User name");
+                    LineEdit { text <=> root.username; }
+                }
+                Field {
+                    label: @tr("Password or API key");
+                    LineEdit { text <=> root.password; input-type: InputType.password; }
+                }
+                Field {
+                    vertical-stretch: 1;
+                    label: @tr("Cookies: a Cookie header, or a cookies.txt file exported from the browser");
+                    TextEdit { text <=> root.cookies; wrap: TextWrap.char-wrap; min-height: 70px; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    PButton { text: @tr("Import cookies.txt…"); clicked => { root.import-cookies(); } }
+                    PButton { text: @tr("Sign in now"); active: !root.busy && root.host != ""; clicked => { root.sign-in(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    PButton { text: @tr("Remove"); danger: true; active: root.selected >= 0; clicked => { root.remove(); } }
+                    PButton { text: @tr("Save"); primary: true; active: root.host != ""; clicked => { root.save(); } }
+                }
+            }
+        }
+        if root.info != "": Text { text: root.info; color: Theme.text-2; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            PButton { text: @tr("New account"); clicked => { root.add(); } }
+            Rectangle { horizontal-stretch: 1; }
+            PButton { text: @tr("Close"); clicked => { root.close(); } }
+        }
+    }
+}
+
+// A host wants a captcha: the picture as the site sent it, for the user to read and type. Nothing
+// is solved automatically.
+export component CaptchaWindow inherits Window {
+    default-font-family: Theme.ui-font;
+    title: @tr("Captcha · Crazy Diamond");
+    icon: @image-url("icon.svg");
+    preferred-width: 460px;
+    background: Theme.base;
+    default-font-size: 13px;
+
+    in property <string> plugin;
+    in property <string> page;
+    in property <string> hint;
+    in property <image> picture;
+    in-out property <string> answer;
+
+    callback ok();
+    callback cancel();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        Text { text: @tr("{} asks you to type what the picture shows", root.plugin); color: Theme.text; font-size: Theme.text-lg; font-weight: 700; wrap: word-wrap; }
+        Text { text: root.page; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; }
+        Rectangle {
+            height: 140px;
+            background: #ffffff;
+            border-radius: Theme.radius-md;
+            Image { source: root.picture; image-fit: contain; width: parent.width - 16px; height: parent.height - 16px; }
+        }
+        if root.hint != "": Text { text: root.hint; color: Theme.text-2; wrap: word-wrap; }
+        answer-box := LineEdit { text <=> root.answer; accepted => { root.ok(); } }
+        HorizontalLayout {
+            alignment: LayoutAlignment.end;
+            spacing: 8px;
+            PButton { text: @tr("Cancel"); clicked => { root.cancel(); } }
+            PButton { text: @tr("Continue"); primary: true; active: root.answer != ""; clicked => { root.ok(); } }
+        }
+    }
+    init => { answer-box.focus(); }
+}

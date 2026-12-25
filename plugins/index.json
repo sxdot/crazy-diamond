@@ -1,0 +1,8 @@
+{
+  "plugins": [
+    { "file": "shortlinks.toml", "sha256": "562af25f7905b2d937985d87f1606a733bc4f7f4264e6b67a295e185d2975605" },
+    { "file": "github-release.toml", "sha256": "f811efcb3f0d9f8e608bd1cc4215270dcb978d0d207a2a6f97f2466680fa4bc2" },
+    { "file": "pixeldrain.toml", "sha256": "4c615cd5c0c485551ed7c53f9728d8f0c0d45c711c8a440ffb6858f452348235" },
+    { "file": "pixeldrain-list.toml", "sha256": "d2b4141d4e34416bb73f26d6b37bb4cc327b52e12bb414db3d3eb6dae522fad6" }
+  ]
+}

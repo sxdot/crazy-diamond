@@ -463,6 +463,21 @@ impl Core {
                 _ => {}
             }
         }
+        // A folder, album or link protector a link plugin knows: its links open in the batch
+        // window once the plugin has found them (`plugins.rs`).
+        if n.kind.is_none()
+            && is_get(&n)
+            && self.link_class(&n.url) == Some(crate::link_plugins::LinkClass::Folder)
+        {
+            let url = n.url.trim().to_string();
+            self.expand_into_batch(url.clone());
+            return CaptureInfo {
+                id: new_id(),
+                source,
+                url,
+                ..Default::default()
+            };
+        }
         // A typed or copied link to a video page (YouTube, Vimeo, ...) gets the quality
         // picker instead of the plain file dialog, like IDM's video panel.
         if source != CaptureSource::Browser && is_video_page(&n.url) {
@@ -575,7 +590,11 @@ impl Core {
             let Some(p) = st.captures.get(id) else { return };
             (p.item.clone(), st.settings.clone())
         };
-        let result = jobs::probe(self, &n, &settings).await;
+        // A file host's page: its plugin names the file; probing would only find the page.
+        let result = match self.plugin_probe(&n.url).await {
+            Some(r) => r,
+            None => jobs::probe(self, &n, &settings).await,
+        };
         self.apply_probe(id, result, &settings);
     }
 
@@ -768,8 +787,22 @@ impl Core {
         ))
     }
 
-    /// Open the batch selection dialog for a list of links.
+    /// Open the batch selection dialog for a list of links. Folder links a link plugin knows
+    /// are expanded first, and the window opens when they are.
     pub fn open_batch(
+        &self,
+        title: String,
+        page_url: Option<String>,
+        entries: Vec<BatchEntry>,
+    ) -> BatchInfo {
+        let _rt = crate::rt::enter();
+        if let Some(pending) = self.expand_batch(&title, &page_url, &entries) {
+            return pending;
+        }
+        self.open_batch_now(title, page_url, entries)
+    }
+
+    pub(crate) fn open_batch_now(
         &self,
         title: String,
         page_url: Option<String>,
@@ -1220,6 +1253,13 @@ impl Core {
     /// "Download later" items (like JDownloader's link list), no window. Video pages still get
     /// the quality picker, since they need a choice. Returns what went into the list.
     pub fn add_copied_links(&self, urls: &[String]) -> Result<Vec<DownloadItem>> {
+        let _rt = crate::rt::enter();
+        let (folders, urls): (Vec<String>, Vec<String>) = urls.iter().cloned().partition(|u| {
+            self.link_class(u) == Some(crate::link_plugins::LinkClass::Folder)
+        });
+        if !folders.is_empty() {
+            self.add_copied_folders(folders);
+        }
         let (pages, files): (Vec<&String>, Vec<&String>) =
             urls.iter().partition(|u| is_video_page(u));
         for url in pages {

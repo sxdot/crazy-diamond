@@ -57,6 +57,7 @@ pub const SECTION_NAMES: &[&str] = &[
     "Grabber",
     "Antivirus",
     "Hugging Face",
+    "Plugins",
     "Automation",
     "Backup",
 ];
@@ -208,6 +209,15 @@ static SECTIONS: &[&[Def]] = &[
         d("huggingFace.token", "Access token", "For gated and private models. Sent only to the server above.", Secret),
         d("huggingFace.folder", "Save models to (empty = Models in the download folder)", "", Folder),
     ],
+    // Plugins (the plugins' own settings file, not Prism's: see `crate::plugins`)
+    &[
+        d("plugins.enabled", "Use link plugins", "Folder, album and file-host links become the files behind them.", Bool),
+        d("plugins-accounts", "Plugins and accounts…", "Switch plugins on or off, and add your own accounts or browser cookies for file hosts.", Action),
+        d("plugins.autoUpdate", "Update plugins when Crazy Diamond starts", "", Bool),
+        d("plugins.updateUrl", "Update address", "An index of plugin rule files. Empty: no updates.", Text),
+        d("plugins-update", "Update plugins now", "", Action),
+        d("plugins-folder", "Open the plugins folder", "Your own rule files (.toml) there replace the built-in plugins with the same id.", Action),
+    ],
     // Automation
     &[d("automation.enabled", "Let AI agents and scripts control Crazy Diamond", "Over the local MCP endpoint.", Bool)],
     // Backup
@@ -227,6 +237,19 @@ impl Page {
     pub fn new() -> Self {
         Self { model: Rc::new(VecModel::default()) }
     }
+}
+
+/// Prism's settings with the plugins' under `plugins`, as the page reads them.
+fn merged(s: &Settings, plugins: Value) -> Value {
+    let mut v = serde_json::to_value(s).unwrap_or_default();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("plugins".into(), plugins);
+    }
+    v
+}
+
+fn settings_value(s: &Settings) -> Value {
+    merged(s, crate::plugins::settings_json())
 }
 
 fn lookup<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
@@ -312,7 +335,7 @@ pub fn section_index(name: &str) -> i32 {
 /// Show a section (index into [`SECTION_NAMES`]).
 pub fn show_section(n: usize) {
     let a = app();
-    let settings = serde_json::to_value(a.core.settings()).unwrap_or_default();
+    let settings = settings_value(&a.core.settings());
     let rows: Vec<SettingField> = SECTIONS[n.min(SECTIONS.len() - 1)].iter().map(|d| field(d, &settings)).collect();
     a.settings_page.model.set_vec(rows);
 }
@@ -331,7 +354,7 @@ pub fn relabel() {
 pub fn refresh(s: &Settings) {
     let a = app();
     let n = a.main.get_settings_section() as usize;
-    let settings = serde_json::to_value(s).unwrap_or_default();
+    let settings = settings_value(s);
     let model = &a.settings_page.model;
     for (i, def) in SECTIONS[n.min(SECTIONS.len() - 1)].iter().enumerate() {
         let new = field(def, &settings);
@@ -349,6 +372,11 @@ fn def(index: i32) -> Option<&'static Def> {
 }
 
 fn save(path: &str, value: Value) {
+    if let Some(key) = path.strip_prefix("plugins.") {
+        crate::plugins::save_setting(key, value);
+        refresh(&app().core.settings());
+        return;
+    }
     let a = app();
     if let Err(e) = a.core.update_settings(&patch(path, value.clone())) {
         a.main.set_message(i18n::t_with("Could not save the setting: {e}", &[("e", format!("{e:#}"))]).into());
@@ -410,6 +438,7 @@ pub fn wire(main: &MainWindow) {
                 let path = d.path;
                 pick_folder(start, move |dir| save(path, json!(dir)));
             }
+            Action if d.path.starts_with("plugins-") => crate::plugins::action(d.path),
             Action => crate::backup::run(d.path),
             _ => {}
         }
@@ -486,6 +515,7 @@ mod tests {
             ("Grabber", &["grabber"]),
             ("Antivirus", &["antivirus"]),
             ("Hugging Face", &["huggingFace"]),
+            ("Plugins", &["plugins", "plugins-accounts", "plugins-update", "plugins-folder"]),
             ("Automation", &["automation"]),
             ("Backup", &["export-settings", "import-settings", "export-list", "import-list"]),
         ];
@@ -570,7 +600,8 @@ mod tests {
     /// Every path names a real setting, and every choice list holds the current default.
     #[test]
     fn schema_matches_settings() {
-        let settings = serde_json::to_value(Settings::default()).unwrap();
+        let plugins = serde_json::to_value(crazy_diamond_plugins::PluginSettings::default()).unwrap();
+        let settings = merged(&Settings::default(), plugins);
         assert_eq!(SECTIONS.len(), SECTION_NAMES.len());
         for section in SECTIONS {
             for d in section.iter() {

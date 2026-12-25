@@ -1,0 +1,29 @@
+# A Pixeldrain list (album): its files, through the public API (https://pixeldrain.com/api).
+# Each file then goes to the Pixeldrain hoster plugin.
+[plugin]
+id = "pixeldrain-list"
+name = "Pixeldrain lists"
+version = "1.0.0"
+type = "crawler"
+domains = ["pixeldrain.com"]
+url_pattern = '^https?://(?:www\.)?pixeldrain\.com/l/(?P<id>[A-Za-z0-9]+)(?:[/?#].*)?$'
+description = "pixeldrain.com/l/… lists of files."
+
+[limits]
+min_interval_ms = 500
+
+[[crawl.steps]]
+url = "https://pixeldrain.com/api/list/{{id}}"
+offline_if_status = [404]
+extract = [
+  { var = "title", json = "$.title", default = "" },
+  { var = "ids", json = "$.files[*].id", multiple = true },
+  { var = "names", json = "$.files[*].name", multiple = true },
+  { var = "sizes", json = "$.files[*].size", multiple = true },
+]
+
+[crawl.output]
+package_name = "{{title}}"
+urls = "https://pixeldrain.com/u/{{ids}}"
+filenames = "{{names}}"
+sizes = "{{sizes}}"

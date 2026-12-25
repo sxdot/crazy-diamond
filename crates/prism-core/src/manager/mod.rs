@@ -11,6 +11,7 @@ mod control;
 mod grab;
 mod jobs;
 mod peek;
+mod plugins;
 mod queues;
 
 pub(crate) use capture::wildcard;
@@ -109,6 +110,10 @@ pub(crate) struct State {
     /// Queues that were running in the previous tick (to detect "queue finished").
     pub queue_was_busy: HashSet<String>,
     pub last_schedule_tick: chrono::NaiveDateTime,
+    /// Downloads whose direct link a link plugin is finding (`crate::link_plugins`).
+    pub resolving: HashMap<String, crate::link_plugins::Resolving>,
+    /// Link plugins' host slots, held while their download runs.
+    pub slots: HashMap<String, Box<dyn std::any::Any + Send>>,
 }
 
 pub(crate) struct Inner {
@@ -139,6 +144,8 @@ pub(crate) struct Inner {
     pub ext_install_type: Mutex<Option<String>>,
     /// The Tools' jobs (convert, make smaller, ZIP).
     pub media: crate::media::MediaJobs,
+    /// Link plugins, when the app installed them (`Core::set_link_resolver`).
+    pub link_resolver: Mutex<Option<Arc<dyn crate::link_plugins::LinkResolver>>>,
 }
 
 /// Cheap, cloneable handle to the application core.
@@ -224,6 +231,8 @@ impl Core {
             dirty: HashSet::new(),
             queue_was_busy: HashSet::new(),
             last_schedule_tick: chrono::Local::now().naive_local(),
+            resolving: HashMap::new(),
+            slots: HashMap::new(),
         };
         let core = Core(Arc::new(Inner {
             db,
@@ -250,6 +259,7 @@ impl Core {
             ext_version: Mutex::new(ext_version),
             ext_install_type: Mutex::new(ext_install_type),
             media: Default::default(),
+            link_resolver: Mutex::new(None),
         }));
         core.apply_runtime_settings();
         core.spawn_background(outcome_rx);
@@ -659,6 +669,10 @@ impl Core {
         if item.trashed || item.status == Status::Completed {
             return Ok(());
         }
+        // A file host's page: its plugin finds the direct link first (`plugins.rs`).
+        if self.start_through_plugin(&item) {
+            return Ok(());
+        }
         self.with_item(id, |i| {
             i.status = Status::Connecting;
             i.error = None;
@@ -681,7 +695,9 @@ impl Core {
                     false
                 }
             };
-            if !job_exists {
+            if !job_exists && self.stop_resolving(id) {
+                self.with_item(id, |i| i.status = Status::Paused);
+            } else if !job_exists {
                 // Queued/idle items simply leave the queue's waiting list.
                 self.with_item(id, |i| {
                     if i.status == Status::Queued {
@@ -822,6 +838,7 @@ impl Core {
             let Some(item) = self.item(id) else { continue };
             let leaving_list = !use_trash || item.trashed;
             if leaving_list || delete_files {
+                self.stop_resolving(id);
                 let job = self.0.state.lock().jobs.remove(id);
                 if let Some(job) = job {
                     job.cancel(delete_files);
@@ -921,6 +938,7 @@ impl Core {
     /// Download again from scratch (keeps settings, discards data).
     pub fn redownload(&self, id: &str) -> Result<()> {
         let _rt = crate::rt::enter();
+        self.stop_resolving(id);
         if let Some(job) = self.0.state.lock().jobs.remove(id) {
             job.cancel(true);
         }
@@ -1029,6 +1047,7 @@ impl Core {
                 st.dirty.insert(id.clone());
                 out.push(p);
             }
+            out.extend(plugins::resolving_progress(&st));
             out
         };
         if !progress.is_empty() {
@@ -1071,7 +1090,12 @@ impl Core {
 
     async fn handle_outcome(&self, outcome: JobOutcome) {
         let id = outcome.id.clone();
-        self.0.state.lock().jobs.remove(&id);
+        {
+            let mut st = self.0.state.lock();
+            st.jobs.remove(&id);
+            // A link plugin's host slot frees with its download.
+            st.slots.remove(&id);
+        }
         platform_keep_awake(self);
         match outcome.result {
             jobs::JobResult::Completed { path, size } => {
@@ -1239,7 +1263,8 @@ impl Core {
     fn start_clipboard_monitor(&self) {
         let weak = Arc::downgrade(&self.0);
         let weak2 = weak.clone();
-        let monitor = crate::clipboard::ClipboardMonitor::spawn(
+        let weak3 = weak.clone();
+        let monitor = crate::clipboard::ClipboardMonitor::spawn_with(
             move || {
                 let inner = weak.upgrade()?;
                 let st = inner.state.lock();
@@ -1247,6 +1272,12 @@ impl Core {
                     .clipboard
                     .monitor
                     .then(|| st.settings.capture.extensions.clone())
+            },
+            // File hosts' pages and folders that a link plugin knows count as download links.
+            move |url: &str| {
+                weak3.upgrade().is_some_and(|inner| {
+                    Core(inner).link_class(url).is_some()
+                })
             },
             move |urls| {
                 if let Some(inner) = weak2.upgrade() {

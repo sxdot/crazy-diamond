@@ -1,0 +1,27 @@
+# Short links and plain redirects: the address a short link stands for, without downloading
+# anything. The target is matched again, so a short link to a GitHub release or a Pixeldrain
+# folder goes on to that plugin.
+[plugin]
+id = "shortlinks"
+name = "Short links and redirects"
+version = "1.0.0"
+type = "crawler"
+domains = ["tinyurl.com", "is.gd", "v.gd", "bit.ly", "t.co", "rb.gy"]
+url_pattern = '^https?://(?:www\.)?(?:tinyurl\.com|is\.gd|v\.gd|bit\.ly|t\.co|rb\.gy)/[A-Za-z0-9_-]+/?$'
+description = "Follows a short link (or a page that only redirects) to the address it stands for."
+
+[limits]
+min_interval_ms = 500
+
+[[crawl.steps]]
+url = "{{original_url}}"
+follow_redirects = false
+ok_status = [200, 301, 302, 303, 307, 308]
+offline_if_status = [404, 410]
+extract = [
+  { var = "target", header = "location", default = "" },
+  { var = "refresh", regex = '''(?i)<meta[^>]+http-equiv=["']?refresh["']?[^>]+url=([^"'>\s]+)''', default = "" },
+]
+
+[crawl.output]
+urls = "{{target}}{{refresh | html_decode}}"

@@ -167,6 +167,11 @@ pub enum CoreEvent {
         source: String,
     },
     ClipboardUrls(Vec<String>),
+    /// A folder link's plugin found nothing (`None`) or failed (its message).
+    LinkProblem {
+        url: String,
+        message: Option<String>,
+    },
     Grabber {
         project_id: String,
         event: crate::grabber::GrabberEvent,
