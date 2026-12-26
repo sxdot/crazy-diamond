@@ -1604,7 +1604,7 @@ dependencies = [
 
 [[package]]
 name = "crazy-diamond"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "crazy-diamond-plugins"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.22.1",
  "parking_lot",
@@ -6441,7 +6441,7 @@ dependencies = [
 
 [[package]]
 name = "prism-core"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -6484,7 +6484,7 @@ dependencies = [
 
 [[package]]
 name = "prism-engine"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -6528,7 +6528,7 @@ dependencies = [
 
 [[package]]
 name = "prism-native-host"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -6543,7 +6543,7 @@ dependencies = [
 
 [[package]]
 name = "prism-testserver"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -6564,7 +6564,7 @@ dependencies = [
 
 [[package]]
 name = "prism-torrent"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -6579,7 +6579,7 @@ dependencies = [
 
 [[package]]
 name = "prism-video"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "bytes",
  "chrono",
