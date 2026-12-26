@@ -48,7 +48,8 @@ After editing a built-in rule, run `scripts/plugin-index.sh`; a test checks the 
   keeps them, so an account signed in or a captcha solved for one file serves the rest.
 - Settings › Plugins › *Plugins and accounts…* keeps the user's own accounts (user name and
   password, or an API key) and browser cookies (a `Cookie` header or a `cookies.txt` export) per
-  host, in `<data>/plugins/settings.json`. A rule's `[login]` steps sign in once per session; a
+  host, in `<data>/plugins/settings.json`. That file is plain text, not the system keyring: keep
+  the data folder to yourself. A rule's `[login]` steps sign in once per session; a
   rule's `auth = true` sends the account as HTTP Basic credentials.
 - A captcha is shown to the user as the site sent it (a window with the picture); the plugin goes
   on with the answer. There is no automatic solving, no solving service, no OCR and no evasion of

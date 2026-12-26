@@ -19,6 +19,9 @@ hand files over for you. Here is what you get:
   downloads that pick up where they left off.
 - **Video and music.** Choose the quality you want, grab whole playlists, or save just the audio (yt-dlp).
 - **Torrents.** Pick the files you want before you start, then watch pieces and peers live.
+- **Site plugins.** Paste a folder, album, release or short link and get the files behind it; paste a
+  file host's page and Crazy Diamond downloads the file itself, with your own account if you have one.
+  [More below](#site-plugins).
 - **Many files at once.** Paste a list of links, use a numbered pattern, or let the website grabber find
   every file on a site.
 - **Peek inside ZIPs** before downloading, and take only the files you need.
@@ -31,6 +34,38 @@ hand files over for you. Here is what you get:
 
 The project is young and growing quickly, so ideas and bug reports are very welcome:
 [open an issue](https://github.com/sxdot/crazy-diamond/issues) and help shape what comes next.
+
+## Site plugins
+
+Many links don't point at a file. A file host's page shows a download button, a cloud folder or a GitHub
+release lists many files, and a short link hides where it goes. A plain download manager can only save
+the web page. Site plugins teach Crazy Diamond what that page means, as JDownloader does:
+
+- **Folder plugins** turn a folder, album, release or short link into the files behind it. They open in
+  the batch window, so you pick which ones to download.
+- **File host plugins** open the host's page right before the download starts and do what the page would:
+  read the download link, fill in the form, wait out the timer, and send your sign-in. Each start gets a
+  fresh link, so downloads that wait in a queue for hours still work.
+
+Why it helps:
+
+- **Copy a link and you're done.** Plugins work for the clipboard, the browser extension, *Add URL* and
+  batches, with no extra step.
+- **Your own accounts.** Add your account, API key or browser cookies for a host in **Settings › Plugins ›
+  Plugins and accounts**. Sign-in happens once and serves every link from that host.
+- **Kind to the sites.** A plugin can set how many downloads a host allows at once and how long to wait
+  between requests. The queue keeps to that and holds a host's downloads while it asks you to wait.
+- **You stay in charge.** When a host asks for a captcha, Crazy Diamond shows you the picture and you type
+  the answer. Nothing solves captchas or gets around a site's bot checks for you.
+- **Safe to update.** A plugin is a short rule file, not a program. It can only make web requests through
+  the app (with its proxy settings) and read the answers. It can't touch your files or start anything.
+  New and fixed plugins arrive from this repository without a new release, each checked against its
+  SHA-256.
+- **Write your own.** Put a `.toml` rule file in the plugins folder (**Settings › Plugins › Open the
+  plugins folder**). Yours always win over a built-in plugin with the same id.
+
+Built in: short links (tinyurl, is.gd, bit.ly, t.co and more), GitHub releases, and Pixeldrain files and
+lists. The rule format and how plugins work are in [docs/crazy-diamond/plugins.md](docs/crazy-diamond/plugins.md).
 
 ## Screenshots
 
@@ -61,6 +96,8 @@ The project is young and growing quickly, so ideas and bug reports are very welc
 | Crate | What it is |
 |---|---|
 | `crates/crazy-diamond` | The native Slint front end (binary `crazy-diamond`) |
+| `crates/crazy-diamond-plugins` | Site plugins: the rule engine, cookies and sessions, updates |
+| `plugins/` | The built-in plugin rule files and their update index |
 | `crates/prism-engine` | Segmented download engine (from upstream) |
 | `crates/prism-core` | Application core: database, queues, scheduler, grabber, IPC (from upstream) |
 | `crates/prism-video` | yt-dlp / ffmpeg video downloads and media tools (from upstream) |
