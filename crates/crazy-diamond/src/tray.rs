@@ -37,7 +37,7 @@ mod platform {
     use std::cell::RefCell;
 
     use super::{menu_labels, on_ui, quit, rgba_to_argb, tray_icons};
-    use crate::app::{app, show_main};
+    use crate::app::{app, show_main, toggle_main};
 
     thread_local! {
         // The running tray service (UI thread), so the menu can be re-read after a language change.
@@ -64,8 +64,10 @@ mod platform {
                 .collect()
         }
 
+        /// A left click: the menu item below still shows the window unconditionally, this
+        /// toggles it, which is what the tray icon of a download manager is expected to do.
         fn activate(&mut self, _x: i32, _y: i32) {
-            on_ui(show_main);
+            on_ui(toggle_main);
         }
 
         fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
@@ -126,7 +128,7 @@ mod platform {
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
     use super::{menu_labels, on_ui, quit, tray_icons};
-    use crate::app::{app, show_main};
+    use crate::app::{app, show_main, toggle_main};
 
     thread_local! {
         // The icon goes away when dropped, so keep it for the life of the app (UI thread).
@@ -187,7 +189,7 @@ mod platform {
         }));
         TrayIconEvent::set_event_handler(Some(|e: TrayIconEvent| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-                on_ui(show_main);
+                on_ui(toggle_main);
             }
         }));
         Ok(())

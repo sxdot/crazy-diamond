@@ -141,22 +141,54 @@ pub fn notify(summary: &str, body: &str) {
 /// Bring the main window up (from the tray or a second launch) and give it focus.
 pub fn show_main() {
     let a = app();
-    let window = a.main.window();
-    let was_open = window.is_visible();
-    if window.is_minimized() {
-        window.set_minimized(false);
+    if show_main_window(&a.main) {
+        focus_main_window();
     }
-    if let Err(e) = a.main.show() {
+}
+
+/// Show the window, restoring it first when it is minimized. Returns whether it was on screen
+/// already: then `show()` maps nothing new and the compositor has to be asked for focus.
+pub fn show_main_window(window: &MainWindow) -> bool {
+    let w = window.window();
+    let was_open = w.is_visible();
+    if w.is_minimized() {
+        w.set_minimized(false);
+    }
+    if let Err(e) = w.show() {
         tracing::warn!("show main window: {e}");
     }
-    // A window that was hidden is mapped anew and focused by the compositor; one that was open
-    // already (off screen, or behind others) needs asking for.
-    #[cfg(target_os = "linux")]
-    if was_open {
-        crate::raise::focus_main();
+    was_open
+}
+
+/// The tray icon's left click: hide the window when it is on screen, bring it back otherwise.
+pub fn toggle_main() {
+    let a = app();
+    if toggle_main_window(&a.main) {
+        focus_main_window();
     }
-    #[cfg(not(target_os = "linux"))]
-    let _ = was_open;
+}
+
+/// Hide a window that is on screen and show one that is not; returns true when the window ended up
+/// visible though it was open already. Visibility comes from the window itself, so it cannot drift
+/// from the window manager: a minimized window counts as off screen, a visible but unfocused one is
+/// still on screen and gets hidden.
+pub fn toggle_main_window(window: &MainWindow) -> bool {
+    let w = window.window();
+    if w.is_visible() && !w.is_minimized() {
+        if let Err(e) = w.hide() {
+            tracing::warn!("hide main window: {e}");
+        }
+        false
+    } else {
+        show_main_window(window)
+    }
+}
+
+/// A window that was hidden is mapped anew and focused by the compositor; one that was open already
+/// (off screen, or behind others) needs asking for.
+fn focus_main_window() {
+    #[cfg(target_os = "linux")]
+    crate::raise::focus_main();
 }
 
 /// The language changed: rebuild the strings the UI cannot refresh by copying values.
@@ -181,4 +213,83 @@ pub fn retranslate() {
     crate::mini::retranslate();
     crate::browser::refresh_status();
     crate::plugins::retranslate();
+}
+
+#[cfg(test)]
+mod tests {
+    //! What a headless run can prove: the toggle reads and writes the window's own visibility and
+    //! minimized state. The testing backend has no window manager, so raising, focusing and a real
+    //! tray click stay manual checks.
+
+    use std::cell::OnceCell;
+
+    use super::*;
+
+    thread_local! {
+        static BACKEND: OnceCell<()> = const { OnceCell::new() };
+    }
+
+    fn init_backend() {
+        BACKEND.with(|cell| {
+            cell.get_or_init(|| i_slint_backend_testing::init_no_event_loop());
+        });
+    }
+
+    fn window() -> MainWindow {
+        init_backend();
+        MainWindow::new().expect("create main window")
+    }
+
+    #[test]
+    fn toggle_hides_a_window_that_is_on_screen() {
+        let w = window();
+        w.show().expect("show main window");
+        assert!(w.window().is_visible());
+        assert!(!toggle_main_window(&w), "hiding ends up off screen");
+        assert!(
+            !w.window().is_visible(),
+            "a click on a visible window hides it"
+        );
+    }
+
+    #[test]
+    fn toggle_brings_the_window_back() {
+        let w = window();
+        w.show().expect("show main window");
+        toggle_main_window(&w);
+        assert!(
+            !toggle_main_window(&w),
+            "a window that was hidden is mapped, not focused twice"
+        );
+        assert!(w.window().is_visible(), "the next click shows it again");
+        assert!(!w.window().is_minimized());
+    }
+
+    #[test]
+    fn toggle_restores_a_minimized_window() {
+        let w = window();
+        w.show().expect("show main window");
+        w.window().set_minimized(true);
+        assert!(w.window().is_minimized());
+        assert!(
+            toggle_main_window(&w),
+            "an open but minimized window is asked for"
+        );
+        assert!(!w.window().is_minimized(), "the toggle un-minimizes it");
+        assert!(w.window().is_visible());
+    }
+
+    #[test]
+    fn show_leaves_a_visible_window_visible() {
+        let w = window();
+        w.show().expect("show main window");
+        assert!(
+            show_main_window(&w),
+            "a visible window was on screen already"
+        );
+        assert!(w.window().is_visible());
+        toggle_main_window(&w);
+        assert!(!show_main_window(&w), "a hidden window is mapped anew");
+        assert!(w.window().is_visible());
+    }
 }
