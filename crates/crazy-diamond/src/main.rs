@@ -305,3 +305,6 @@ fn clipboard_urls(urls: Vec<String>) {
 #[cfg(test)]
 #[path = "../build_utils/po.rs"]
 mod po;
+
+#[cfg(test)]
+mod menu_tests;

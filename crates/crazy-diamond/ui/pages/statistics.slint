@@ -1,0 +1,98 @@
+// The statistics page: the totals, the last 30 days as bars, and the lists of hosts and
+// categories that produced the most traffic.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme, PButton, PProgress, Card, Caption } from "../theme.slint";
+import { StatBar } from "../items.slint";
+
+component StatList inherits VerticalLayout {
+    in property <string> title;
+    in property <[StatBar]> bars;
+    spacing: 8px;
+    Caption { text: root.title; }
+    if root.bars.length == 0: Text { text: @tr("Nothing yet."); color: Theme.text-3; }
+    for b in root.bars: VerticalLayout {
+        spacing: 3px;
+        HorizontalLayout {
+            Text { text: b.label; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; }
+            Text { text: b.value; color: Theme.text-3; font-family: Theme.mono-font; font-size: Theme.text-sm; }
+        }
+        PProgress { value: b.fraction; }
+    }
+}
+
+export component StatisticsPage inherits VerticalLayout {
+    in property <string> total-bytes;
+    in property <string> total-files;
+    in property <string> today;
+    in property <[StatBar]> days;
+    in property <[StatBar]> hosts;
+    in property <[StatBar]> categories;
+    callback clear();
+    spacing: 12px;
+    HorizontalLayout {
+        Text { text: @tr("Statistics"); color: Theme.text; font-size: Theme.text-xl; font-weight: 700; horizontal-stretch: 1; }
+        PButton { text: @tr("Clear statistics"); danger: true; clicked => { root.clear(); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        for t in [{ l: @tr("DOWNLOADED"), v: root.total-bytes }, { l: @tr("FILES"), v: root.total-files }, { l: @tr("TODAY"), v: root.today }]: Card {
+            height: 76px;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 4px;
+                Caption { text: t.l; }
+                Text { text: t.v; color: Theme.text; font-size: Theme.text-xl; font-weight: 700; font-family: Theme.mono-font; }
+            }
+        }
+    }
+    Card {
+        height: 170px;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Caption { text: @tr("LAST 30 DAYS"); }
+            HorizontalLayout {
+                spacing: 3px;
+                for d in root.days: Rectangle {
+                    horizontal-stretch: 1;
+                    Rectangle {
+                        y: parent.height - self.height;
+                        height: max(2px, parent.height * d.fraction);
+                        border-radius: 2px;
+                        background: d.fraction > 0 ? Theme.accent : Theme.sunken;
+                    }
+                    t := TouchArea {}
+                    if t.has-hover: Text {
+                        y: 0;
+                        text: d.label + "  " + d.value;
+                        color: Theme.text;
+                        font-size: Theme.text-xs;
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+        Card {
+            ScrollView {
+                VerticalLayout {
+                    padding: 14px;
+                    alignment: LayoutAlignment.start;
+                    StatList { title: @tr("SITES"); bars: root.hosts; }
+                }
+            }
+        }
+        Card {
+            ScrollView {
+                VerticalLayout {
+                    padding: 14px;
+                    alignment: LayoutAlignment.start;
+                    StatList { title: @tr("CATEGORIES"); bars: root.categories; }
+                }
+            }
+        }
+    }
+}

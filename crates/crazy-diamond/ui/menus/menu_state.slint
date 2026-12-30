@@ -1,0 +1,205 @@
+// Model of the in-window right-click menus (row, category and queue): what is open, which
+// entries are selectable and where the keyboard highlight sits.
+//
+// The window keeps thin properties bound to this global, so the Rust side and the tests keep
+// their existing API while the panels and the keyboard code can live in their own files.
+
+import { SideItem } from "../items.slint";
+
+export global MenuState {
+    // 0 = download row, 1 = category, 2 = queue.
+    in-out property <int> kind: 0;
+    in-out property <string> key;
+    in-out property <bool> open: false;
+    in-out property <bool> trashed;
+    in-out property <bool> done;
+    in-out property <bool> archive;
+    in-out property <bool> in-queue;
+    in-out property <bool> pinned;
+    in-out property <bool> builtin;
+    in-out property <bool> running;
+    in-out property <length> x;
+    in-out property <length> y;
+    // Open submenu: 0 none, 1 categories, 2 queues.
+    in-out property <int> sub: 0;
+    // Hovered submenu entry: 0 none, 1 categories, 2 queues. `anchor-y` is that entry's window
+    // y, so its submenu opens beside the entry, not at the top of the panel.
+    in-out property <int> hover: 0;
+    in-out property <length> anchor-y: 0;
+    // Keyboard selection: slot in the main panel and index in the open submenu, -1 = none.
+    in-out property <int> active: -1;
+    in-out property <int> sub-active: -1;
+    // Targets of the two submenus, mirrored from the sidebar models.
+    in-out property <[SideItem]> categories;
+    in-out property <[SideItem]> queues;
+
+    // ----- menu slot model ---------------------------------------------------------------
+    // Slots are the selectable entries of the active menu, top to bottom; separators are not
+    // numbered. Both the markup and the keyboard navigation use these helpers.
+    public pure function slot-count() -> int {
+        if (kind == 0) {
+            return trashed ? 2 : 21;
+        }
+        return 3;
+    }
+
+    public pure function slot-enabled(slot: int) -> bool {
+        if (slot < 0 || slot >= slot-count()) {
+            return false;
+        }
+        if (kind == 0) {
+            if (trashed) { return true; }
+            if (slot == 0 || slot == 2 || slot == 4) { return done; }
+            if (slot == 3) { return done && archive; }
+            if (slot == 8) { return !done; }
+            if (slot == 13 || slot == 14) { return in-queue; }
+            return true;
+        }
+        if (slot == 2) { return !builtin; }
+        return true;
+    }
+
+    // Submenu 1 lists the categories, submenu 2 the queues plus "remove from its queue" when
+    // the row is queued. The keyboard checks this before opening a submenu: an empty panel
+    // would only close again on its own 350 ms later.
+    public pure function submenu-slot-count-for(kind: int) -> int {
+        if (kind == 1) { return categories.length; }
+        if (kind == 2) { return queues.length + (in-queue ? 1 : 0); }
+        return 0;
+    }
+
+    public pure function submenu-slot-count() -> int {
+        return submenu-slot-count-for(sub);
+    }
+
+    public pure function submenu-slot-enabled(index: int) -> bool {
+        return index >= 0 && index < submenu-slot-count();
+    }
+
+    public function close-menu() {
+        open = false;
+        sub = 0;
+    }
+
+    public function close-submenu() {
+        sub = 0;
+        hover = 0;
+        sub-active = -1;
+    }
+
+    public function open-submenu(kind: int, select-first: bool) {
+        sub = kind;
+        sub-active = select-first && submenu-slot-count() > 0 ? 0 : -1;
+    }
+
+    public function hover-main(slot: int, h: bool) {
+        if (h) {
+            if (slot-enabled(slot)) {
+                active = slot;
+                sub-active = -1;
+            }
+        } else if (active == slot) {
+            active = -1;
+        }
+    }
+
+    public function hover-sub(index: int, enabled: bool, h: bool) {
+        if (h) {
+            if (enabled) {
+                sub-active = index;
+            }
+        } else if (sub-active == index) {
+            sub-active = -1;
+        }
+    }
+
+    // ----- keyboard navigation -----------------------------------------------------------
+    // Arrows move to the next enabled entry and stay at the edge instead of wrapping around.
+    public pure function next-main-slot(from: int) -> int {
+        let start = from < 0 ? 0 : from + 1;
+        if (slot-enabled(start + 0)) { return start + 0; }
+        if (slot-enabled(start + 1)) { return start + 1; }
+        if (slot-enabled(start + 2)) { return start + 2; }
+        if (slot-enabled(start + 3)) { return start + 3; }
+        if (slot-enabled(start + 4)) { return start + 4; }
+        if (slot-enabled(start + 5)) { return start + 5; }
+        if (slot-enabled(start + 6)) { return start + 6; }
+        if (slot-enabled(start + 7)) { return start + 7; }
+        if (slot-enabled(start + 8)) { return start + 8; }
+        if (slot-enabled(start + 9)) { return start + 9; }
+        if (slot-enabled(start + 10)) { return start + 10; }
+        if (slot-enabled(start + 11)) { return start + 11; }
+        if (slot-enabled(start + 12)) { return start + 12; }
+        if (slot-enabled(start + 13)) { return start + 13; }
+        if (slot-enabled(start + 14)) { return start + 14; }
+        if (slot-enabled(start + 15)) { return start + 15; }
+        if (slot-enabled(start + 16)) { return start + 16; }
+        if (slot-enabled(start + 17)) { return start + 17; }
+        if (slot-enabled(start + 18)) { return start + 18; }
+        if (slot-enabled(start + 19)) { return start + 19; }
+        if (slot-enabled(start + 20)) { return start + 20; }
+        return -1;
+    }
+
+    public pure function prev-main-slot(from: int) -> int {
+        let start = from < 0 ? slot-count() - 1 : from - 1;
+        if (slot-enabled(start - 0)) { return start - 0; }
+        if (slot-enabled(start - 1)) { return start - 1; }
+        if (slot-enabled(start - 2)) { return start - 2; }
+        if (slot-enabled(start - 3)) { return start - 3; }
+        if (slot-enabled(start - 4)) { return start - 4; }
+        if (slot-enabled(start - 5)) { return start - 5; }
+        if (slot-enabled(start - 6)) { return start - 6; }
+        if (slot-enabled(start - 7)) { return start - 7; }
+        if (slot-enabled(start - 8)) { return start - 8; }
+        if (slot-enabled(start - 9)) { return start - 9; }
+        if (slot-enabled(start - 10)) { return start - 10; }
+        if (slot-enabled(start - 11)) { return start - 11; }
+        if (slot-enabled(start - 12)) { return start - 12; }
+        if (slot-enabled(start - 13)) { return start - 13; }
+        if (slot-enabled(start - 14)) { return start - 14; }
+        if (slot-enabled(start - 15)) { return start - 15; }
+        if (slot-enabled(start - 16)) { return start - 16; }
+        if (slot-enabled(start - 17)) { return start - 17; }
+        if (slot-enabled(start - 18)) { return start - 18; }
+        if (slot-enabled(start - 19)) { return start - 19; }
+        if (slot-enabled(start - 20)) { return start - 20; }
+        return -1;
+    }
+
+    public pure function next-sub-slot(from: int) -> int {
+        let count = submenu-slot-count();
+        if (count <= 0) { return -1; }
+        if (from < 0) { return 0; }
+        if (from + 1 < count) { return from + 1; }
+        return from;
+    }
+
+    public pure function prev-sub-slot(from: int) -> int {
+        let count = submenu-slot-count();
+        if (count <= 0) { return -1; }
+        if (from < 0) { return count - 1; }
+        if (from > 0) { return from - 1; }
+        return from;
+    }
+
+    // A highlight or a submenu must not survive a different menu or a closed one.
+    changed open => {
+        if (!open) { hover = 0; }
+        active = -1;
+        sub-active = -1;
+    }
+    changed kind => {
+        active = -1;
+        sub-active = -1;
+    }
+    changed key => {
+        active = -1;
+        sub-active = -1;
+    }
+    changed sub => {
+        if (sub == 0) {
+            sub-active = -1;
+        }
+    }
+}

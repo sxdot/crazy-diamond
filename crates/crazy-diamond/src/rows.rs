@@ -880,4 +880,183 @@ mod tests {
         assert_eq!(status_text(Status::Downloading), "Downloading");
         assert_eq!(status_text(Status::Completed), "Complete");
     }
+
+    // ----- the views, the search and what a hidden row keeps --------------------------------
+
+    /// A row with just enough set for the filters: `id`, age and status.
+    fn row_item(id: &str, added_at: i64, status: Status) -> DownloadItem {
+        DownloadItem {
+            id: id.into(),
+            url: format!("https://example.com/{id}.mp4"),
+            file_name: format!("{id}.mp4"),
+            added_at,
+            status,
+            ..DownloadItem::default()
+        }
+    }
+
+    /// The ids of the visible rows, in list order.
+    fn visible_ids(list: &List) -> Vec<String> {
+        (0..list.model().row_count())
+            .map(|i| list.model().row_data(i).unwrap().id.as_str().to_string())
+            .collect()
+    }
+
+    /// Each built-in view shows its own set, and the trash never leaks into the others.
+    #[test]
+    fn views_filter_rows_by_status_and_trash() {
+        let list = List::new();
+        let mut trashed = row_item("d", 40, Status::Completed);
+        trashed.trashed = true;
+        list.reset(&[
+            row_item("a", 40, Status::Completed),
+            row_item("b", 30, Status::Downloading),
+            row_item("c", 20, Status::Idle),
+            trashed,
+        ]);
+        assert_eq!(
+            visible_ids(&list),
+            ["a", "b", "c"],
+            "the default view holds everything but the trash"
+        );
+
+        list.set_view("unfinished");
+        assert_eq!(visible_ids(&list), ["b", "c"], "a completed row is not unfinished");
+
+        list.set_view("finished");
+        assert_eq!(visible_ids(&list), ["a"]);
+
+        list.set_view("trash");
+        assert_eq!(visible_ids(&list), ["d"], "the trash view shows the trashed rows only");
+
+        list.set_view("all");
+        assert_eq!(visible_ids(&list), ["a", "b", "c"], "trashed rows never come back");
+    }
+
+    /// The category and queue views compare ids; a row without a queue joins none.
+    #[test]
+    fn category_and_queue_views_match_by_id() {
+        let list = List::new();
+        let mut queued = row_item("a", 30, Status::Downloading);
+        queued.category = "video".into();
+        queued.queue_id = Some("q1".into());
+        let mut other = row_item("b", 20, Status::Idle);
+        other.category = "music".into();
+        other.queue_id = Some("q2".into());
+        let mut loose = row_item("c", 10, Status::Idle);
+        loose.category = "video".into();
+        list.reset(&[queued, other, loose]);
+
+        list.set_view("cat:video");
+        assert_eq!(visible_ids(&list), ["a", "c"], "the category view matches the id");
+
+        list.set_view("queue:q1");
+        assert_eq!(visible_ids(&list), ["a"], "only the rows of that queue show up");
+    }
+
+    /// The search looks at the file name and the URL, after trimming and folding case.
+    #[test]
+    fn search_matches_name_and_url_case_insensitively() {
+        let list = List::new();
+        let mut by_url = row_item("b", 20, Status::Idle);
+        by_url.url = "https://Mirror.example/SPECIAL-file.bin".into();
+        by_url.file_name = "something.else".into();
+        list.reset(&[row_item("a", 30, Status::Idle), by_url, row_item("c", 10, Status::Idle)]);
+
+        list.set_search("  A.MP4  ");
+        assert_eq!(visible_ids(&list), ["a"], "the query is trimmed and folded before matching");
+
+        list.set_search("special");
+        assert_eq!(visible_ids(&list), ["b"], "the URL is searched as well");
+
+        list.set_search("nope");
+        assert!(visible_ids(&list).is_empty(), "no match hides every row");
+    }
+
+    /// The search narrows the current view instead of replacing it.
+    #[test]
+    fn search_narrows_the_current_view() {
+        let list = List::new();
+        let mut video = row_item("a", 30, Status::Idle);
+        video.category = "video".into();
+        video.file_name = "report.mp4".into();
+        let mut music = row_item("b", 20, Status::Idle);
+        music.category = "music".into();
+        music.file_name = "report.mp3".into();
+        list.reset(&[video, music]);
+
+        list.set_view("cat:video");
+        list.set_search("report");
+        assert_eq!(visible_ids(&list), ["a"], "the other category stays out of the result");
+
+        list.set_view("trash");
+        assert!(visible_ids(&list).is_empty(), "the search still applies inside the trash");
+    }
+
+    /// A queue orders by its own `position`; equal positions fall back to the id.
+    #[test]
+    fn queue_view_sorts_by_position_and_ties_by_id() {
+        let list = List::new();
+        let mut z = row_item("z", 10, Status::Queued);
+        z.queue_id = Some("q1".into());
+        z.position = 3;
+        let mut y = row_item("y", 40, Status::Queued);
+        y.queue_id = Some("q1".into());
+        y.position = 2;
+        let mut x = row_item("x", 30, Status::Queued);
+        x.queue_id = Some("q1".into());
+        x.position = 2;
+        let mut b = row_item("b", 20, Status::Queued);
+        b.queue_id = Some("q1".into());
+        b.position = 1;
+        list.reset(&[z, y, x, b]);
+
+        assert_eq!(visible_ids(&list), ["y", "x", "b", "z"], "other views order by age");
+
+        list.set_view("queue:q1");
+        assert_eq!(
+            visible_ids(&list),
+            ["b", "x", "y", "z"],
+            "the queue orders by position, then by id"
+        );
+    }
+
+    /// Progress that arrives while a row is hidden is kept, and the speed total sees it too.
+    #[test]
+    fn progress_of_a_hidden_row_reaches_it_when_it_comes_back() {
+        let list = List::new();
+        let mut hidden = row_item("a", 30, Status::Downloading);
+        hidden.file_name = "hidden.mp4".into();
+        let mut shown = row_item("b", 20, Status::Downloading);
+        shown.file_name = "visible.mp4".into();
+        list.reset(&[hidden, shown]);
+
+        list.set_search("visible");
+        assert_eq!(visible_ids(&list), ["b"], "the search hides the running row");
+
+        list.progress(&Progress {
+            id: "a".into(),
+            status: Status::Downloading,
+            downloaded: 500,
+            size: Some(1000),
+            speed: 1024,
+            ..Progress::default()
+        });
+        list.progress(&Progress {
+            id: "b".into(),
+            status: Status::Downloading,
+            downloaded: 1,
+            size: Some(2),
+            speed: 512,
+            ..Progress::default()
+        });
+        assert_eq!(list.total_speed(), 1536, "the total adds the hidden download as well");
+
+        list.set_search("");
+        let row = list.model().row_data(0).unwrap();
+        assert_eq!(row.id.as_str(), "a", "the newest row comes first again");
+        assert_eq!(row.progress, 0.5, "the progress that arrived while hidden is kept");
+        assert_eq!(row.size.as_str(), "500 B / 1000 B");
+        assert_eq!(row.speed.as_str(), "1.0 KB/s");
+    }
 }

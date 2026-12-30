@@ -55,6 +55,9 @@ tray-icon = "0.21"
 
 [dev-dependencies]
 sevenz-rust2 = { version = "0.27", default-features = false, features = ["util", "compress"] }
+# Headless backend for the UI tests: no window, mocked time, synthetic input.
+# Keep the version in step with `slint` above (the crate pins `i-slint-core` exactly).
+i-slint-backend-testing = "=1.16.1"
 
 [build-dependencies]
 slint-build = "1.14"

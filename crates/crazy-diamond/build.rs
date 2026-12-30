@@ -81,10 +81,13 @@ fn main() {
 
     // Fluent with Prism's dark palette: std inputs (line edits, spin boxes, check boxes) match
     // the custom Prism-styled parts. On Linux the windows go through the Qt backend.
+    // Element ids are only emitted with debug info; the headless menu tests use them to locate
+    // widgets, so keep it on for every build (it costs a few kilobytes of string data).
     let config = slint_build::CompilerConfiguration::new()
         .with_style("fluent-dark".into())
         .with_bundled_translations(out_dir.join("translations"))
-        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None)
+        .with_debug_info(true);
     slint_build::compile_with_config("ui/main.slint", config).expect("compile Slint UI");
 
     // Windows: give the .exe the app icon (Explorer, taskbar, Start menu).

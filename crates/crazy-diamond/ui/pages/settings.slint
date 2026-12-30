@@ -1,0 +1,97 @@
+// The settings page: a section list on the left and the fields of the chosen section on
+// the right. The fields arrive from Rust as SettingField values.
+
+import { LineEdit, SpinBox, CheckBox, ScrollView, ComboBox, TextEdit } from "std-widgets.slint";
+import { Theme, PButton, Card, NavItem } from "../theme.slint";
+import { SettingField } from "../items.slint";
+
+export component SettingsPage inherits HorizontalLayout {
+    in property <[string]> sections;
+    in property <[SettingField]> fields;
+    in-out property <int> section;
+    in property <string> browser-status;
+    // Index of the Browser section, so the status line does not key off translated text.
+    in property <int> browser-section: -1;
+    callback show(int);
+    callback set-bool(int, bool);
+    callback set-int(int, int);
+    callback set-text(int, string);
+    callback set-choice(int, int);
+    callback action(int);
+
+    spacing: 16px;
+    VerticalLayout {
+        width: 170px;
+        spacing: 2px;
+        alignment: LayoutAlignment.start;
+        Text { text: @tr("Settings"); color: Theme.text; font-size: Theme.text-xl; font-weight: 700; }
+        Rectangle { height: 8px; }
+        for name[n] in root.sections: NavItem {
+            text: name;
+            selected: root.section == n;
+            clicked => { root.section = n; root.show(n); }
+        }
+    }
+    Card {
+        horizontal-stretch: 1;
+        ScrollView {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+                alignment: LayoutAlignment.start;
+                Text { text: root.sections[root.section]; color: Theme.text; font-size: Theme.text-lg; font-weight: 700; }
+                if root.section == root.browser-section: Text {
+                    text: root.browser-status;
+                    color: Theme.text-3;
+                    wrap: word-wrap;
+                }
+                for f[i] in root.fields: VerticalLayout {
+                    spacing: 5px;
+                    if f.kind == 0: CheckBox {
+                        text: f.label;
+                        checked: f.b;
+                        toggled => { root.set-bool(i, self.checked); }
+                    }
+                    if f.kind != 0 && f.kind != 7: Text { text: f.label; color: Theme.text-2; wrap: word-wrap; }
+                    if f.kind == 1: HorizontalLayout {
+                        alignment: LayoutAlignment.start;
+                        SpinBox {
+                            width: 160px;
+                            minimum: f.min;
+                            maximum: f.max;
+                            value: f.i;
+                            edited(v) => { root.set-int(i, v); }
+                        }
+                    }
+                    if f.kind == 2: LineEdit { text: f.t; edited(t) => { root.set-text(i, t); } }
+                    if f.kind == 3: LineEdit { text: f.t; input-type: password; edited(t) => { root.set-text(i, t); } }
+                    if f.kind == 4: HorizontalLayout {
+                        alignment: LayoutAlignment.start;
+                        ComboBox {
+                            min-width: 220px;
+                            model: f.choices;
+                            current-index: f.choice;
+                            selected => { root.set-choice(i, self.current-index); }
+                        }
+                    }
+                    if f.kind == 5: TextEdit {
+                        height: 84px;
+                        text: f.t;
+                        wrap: no-wrap;
+                        edited(t) => { root.set-text(i, t); }
+                    }
+                    if f.kind == 6: HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit { text: f.t; edited(t) => { root.set-text(i, t); } }
+                        PButton { text: @tr("Browse…"); clicked => { root.action(i); } }
+                    }
+                    if f.kind == 7: HorizontalLayout {
+                        alignment: LayoutAlignment.start;
+                        PButton { text: f.label; clicked => { root.action(i); } }
+                    }
+                    if f.help != "": Text { text: f.help; color: Theme.text-3; font-size: Theme.text-sm; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

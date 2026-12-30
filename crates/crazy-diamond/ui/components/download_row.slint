@@ -1,0 +1,90 @@
+// One row of the download list: the title, the progress and the quick actions.
+
+import { Theme, PButton, PProgress } from "../theme.slint";
+import { Row, SideItem } from "../items.slint";
+import { RowMenuAction } from "../types.slint";
+
+export component DownloadRow inherits Rectangle {
+    in property <Row> item;
+    in property <[SideItem]> categories;
+    in property <[SideItem]> queues;
+    // click(ctrl, shift)
+    callback click(bool, bool);
+    callback activate();
+    callback start();
+    callback pause();
+    // menu(action, arg): an entry of the right-click menu.
+    callback menu(RowMenuAction, string);
+    // context-menu(id, trashed, done, archive, in-queue, pinned, x, y)
+    callback context-menu(string, bool, bool, bool, bool, bool, length, length);
+
+    height: 58px;
+    border-radius: Theme.radius-md;
+    background: root.item.selected ? #8e8cff26 : touch.has-hover ? Theme.hover : transparent;
+    border-width: root.item.selected ? 1px : 0px;
+    border-color: #8e8cff55;
+
+    touch := TouchArea {
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                root.click(ev.modifiers.control, ev.modifiers.shift);
+            }
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.context-menu(
+                    root.item.id, root.item.trashed, root.item.done, root.item.archive,
+                    root.item.in-queue, root.item.pinned,
+                    touch.absolute-position.x + touch.mouse-x,
+                    touch.absolute-position.y + touch.mouse-y,
+                );
+            }
+        }
+        double-clicked => { root.activate(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 5px;
+            HorizontalLayout {
+                spacing: 8px;
+                if root.item.pinned: Text { text: "\u{f023}"; color: Theme.text-3; font-size: Theme.text-sm; vertical-alignment: center; }
+                Text {
+                    text: root.item.name;
+                    color: Theme.text;
+                    font-size: Theme.text-base;
+                    font-weight: 500;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Text { text: root.item.speed; font-family: Theme.mono-font; color: Theme.accent; font-size: Theme.text-sm; }
+            }
+            PProgress { value: root.item.progress; tone: root.item.tone; }
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.item.status;
+                    font-size: Theme.text-sm;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    color: root.item.tone == 2 ? Theme.danger : root.item.tone == 1 ? Theme.success : Theme.text-2;
+                }
+                Text { text: root.item.host; color: Theme.text-3; font-size: Theme.text-sm; overflow: elide; max-width: 200px; }
+                if root.item.category != "": Text { text: root.item.category; color: Theme.text-3; font-size: Theme.text-sm; }
+                Text { text: root.item.size; font-family: Theme.mono-font; color: Theme.text-3; font-size: Theme.text-sm; }
+                Text { text: root.item.eta; font-family: Theme.mono-font; color: Theme.text-3; font-size: Theme.text-sm; }
+            }
+        }
+        HorizontalLayout {
+            alignment: LayoutAlignment.end;
+            spacing: 6px;
+            padding-top: 14px;
+            padding-bottom: 14px;
+            if root.item.can-start && !root.item.trashed: PButton { icon: "\u{f04b}"; tip: @tr("Resume"); clicked => { root.start(); } }
+            if root.item.can-pause: PButton { icon: "\u{f04c}"; tip: @tr("Pause"); clicked => { root.pause(); } }
+            if root.item.done && !root.item.trashed: PButton { icon: "\u{f07c}"; tip: @tr("Show in folder"); clicked => { root.menu(RowMenuAction.Reveal, ""); } }
+        }
+    }
+}

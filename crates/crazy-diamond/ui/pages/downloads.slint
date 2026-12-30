@@ -1,0 +1,138 @@
+// The download list: the add bar, the bulk actions and the rows.
+
+import { LineEdit, ListView } from "std-widgets.slint";
+import { Theme, PButton, Card } from "../theme.slint";
+import { Row, SideItem } from "../items.slint";
+import { SelectionAction, RowMenuAction } from "../types.slint";
+import { DownloadRow } from "../components/download_row.slint";
+
+export component DownloadsPage inherits VerticalLayout {
+    in property <[Row]> rows;
+    in property <[SideItem]> categories;
+    in property <[SideItem]> queues;
+    in property <string> view;
+    in property <string> view-title;
+    in property <int> selected-count;
+    in property <bool> limiter-on;
+    in-out property <string> search;
+    callback add-url(string);
+    callback add-video(string);
+    callback open-batch();
+    callback open-torrent();
+    callback row-click(string, bool, bool);
+    callback row-activate(string);
+    callback start(string);
+    callback pause(string);
+    callback row-menu(string, RowMenuAction, string);
+    callback context-menu(string, bool, bool, bool, bool, bool, length, length);
+    callback selection(SelectionAction);
+    callback pause-all();
+    callback resume-all();
+    callback toggle-limiter();
+    callback empty-trash();
+    callback search-changed(string);
+    callback select-all();
+
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        url := LineEdit {
+            placeholder-text: @tr("Paste a download link");
+            accepted(text) => { if (text != "") { root.add-url(text); self.text = ""; } }
+        }
+        PButton {
+            text: @tr("Add");
+            primary: true;
+            active: url.text != "";
+            clicked => { root.add-url(url.text); url.text = ""; }
+        }
+        PButton {
+            text: @tr("Video…");
+            active: url.text != "";
+            clicked => { root.add-video(url.text); url.text = ""; }
+        }
+        PButton { icon: "\u{f0c5}"; text: @tr("Batch…"); tip: @tr("Download many links or a numbered pattern"); clicked => { root.open-batch(); } }
+        PButton { icon: "\u{f0e8}"; text: @tr("Torrent…"); tip: @tr("Open a .torrent file"); clicked => { root.open-torrent(); } }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        Text {
+            text: root.view-title;
+            color: Theme.text;
+            font-size: Theme.text-lg;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.selected-count > 0 ? @tr("{} selected", root.selected-count) : "";
+            color: Theme.text-3;
+            font-size: Theme.text-sm;
+            vertical-alignment: center;
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.view != "trash": HorizontalLayout {
+            spacing: 6px;
+            PButton { icon: "\u{f04b}"; text: @tr("Resume"); active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Resume); } }
+            PButton { icon: "\u{f04c}"; text: @tr("Pause"); active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Pause); } }
+            PButton { icon: "\u{f1f8}"; text: @tr("Delete"); danger: true; active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Delete); } }
+            Rectangle { width: 6px; }
+            PButton { text: @tr("Resume all"); clicked => { root.resume-all(); } }
+            PButton { text: @tr("Pause all"); clicked => { root.pause-all(); } }
+            PButton {
+                icon: "\u{f0e4}";
+                text: root.limiter-on ? @tr("Limiter on") : @tr("Limiter off");
+                primary: root.limiter-on;
+                clicked => { root.toggle-limiter(); }
+            }
+        }
+        if root.view == "trash": HorizontalLayout {
+            spacing: 6px;
+            PButton { text: @tr("Restore"); active: root.selected-count > 0; clicked => { root.selection(SelectionAction.Restore); } }
+            PButton { text: @tr("Delete permanently"); danger: true; active: root.selected-count > 0; clicked => { root.selection(SelectionAction.DeletePermanently); } }
+            PButton { text: @tr("Empty trash"); danger: true; active: root.rows.length > 0; clicked => { root.empty-trash(); } }
+        }
+        LineEdit {
+            width: 200px;
+            placeholder-text: "\u{f002}  " + @tr("Search");
+            text <=> root.search;
+            edited(t) => { root.search-changed(t); }
+        }
+    }
+    Card {
+        vertical-stretch: 1;
+        keys := FocusScope {
+            key-pressed(ev) => {
+                if (ev.text == Key.Delete) { root.selection(SelectionAction.Delete); return accept; }
+                if (ev.text == Key.Return) { root.selection(SelectionAction.Open); return accept; }
+                if (ev.text == " ") { root.selection(SelectionAction.Toggle); return accept; }
+                if (ev.modifiers.control && (ev.text == "a" || ev.text == "A")) { root.select-all(); return accept; }
+                if (ev.modifiers.control && (ev.text == "c" || ev.text == "C")) { root.selection(SelectionAction.Copy); return accept; }
+                if (ev.text == Key.F2) { root.selection(SelectionAction.Properties); return accept; }
+                reject
+            }
+            if root.rows.length == 0: Text {
+                text: root.search != "" ? @tr("Nothing matches your search.")
+                    : root.view == "trash" ? @tr("The trash is empty.")
+                    : @tr("No downloads here. Paste a link above to start one.");
+                color: Theme.text-3;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            ListView {
+                for row in root.rows: DownloadRow {
+                    item: row;
+                    categories: root.categories;
+                    queues: root.queues;
+                    click(ctrl, shift) => { keys.focus(); root.row-click(row.id, ctrl, shift); }
+                    activate => { root.row-activate(row.id); }
+                    start => { root.start(row.id); }
+                    pause => { root.pause(row.id); }
+                    menu(action, arg) => { root.row-menu(row.id, action, arg); }
+                    context-menu(id, trashed, done, archive, inQueue, pinned, x, y) => {
+                        root.context-menu(id, trashed, done, archive, inQueue, pinned, x, y);
+                    }
+                }
+            }
+        }
+    }
+}

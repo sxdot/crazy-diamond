@@ -1,0 +1,65 @@
+// The data shapes the window, the pages and the Rust side share. They live here so the pages can
+// be imported by main.slint without a cycle.
+
+export struct Row {
+    id: string,
+    name: string,
+    status: string,
+    progress: float,
+    tone: int,
+    size: string,
+    speed: string,
+    eta: string,
+    can-start: bool,
+    can-pause: bool,
+    selected: bool,
+    done: bool,
+    trashed: bool,
+    in-queue: bool,
+    pinned: bool,
+    category: string,
+    host: string,
+    archive: bool,
+}
+
+export struct QueueRow {
+    id: string,
+    name: string,
+    max: int,
+    running: bool,
+    builtin: bool,
+    count: int,
+    // The schedule in words, "" when there is none.
+    schedule: string,
+}
+
+// One sidebar entry. key: "all", "unfinished", "finished", "trash", "cat:<id>" or "queue:<id>".
+export struct SideItem {
+    key: string,
+    label: string,
+    count: int,
+    running: bool,
+    builtin: bool,
+    icon: string,
+}
+
+export struct StatBar {
+    label: string,
+    value: string,
+    fraction: float,
+}
+
+// One setting. kind: 0 switch, 1 number, 2 text, 3 password, 4 choice, 5 list (one per line),
+// 6 folder, 7 button.
+export struct SettingField {
+    kind: int,
+    label: string,
+    help: string,
+    b: bool,
+    i: int,
+    min: int,
+    max: int,
+    t: string,
+    choices: [string],
+    choice: int,
+}

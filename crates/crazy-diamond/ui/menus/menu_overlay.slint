@@ -1,0 +1,380 @@
+// The right-click menu: the click catcher, the panels and the hover timers that open and
+// close the submenus.
+//
+// Ordinary elements rather than a built-in Menu popup, so the background can follow the
+// menu-opacity setting and use the app's palette. The keyboard focus scope stays in
+// main.slint, because the focus has to live on the window.
+
+import { MenuState } from "menu_state.slint";
+import { PopupMenuItem, PopupMenuSeparator, PopupMenuPanel } from "../components/context_menu.slint";
+
+export component MenuOverlay inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    in property <float> menu-opacity: 0.85;
+
+    // The window area the panels have to stay inside.
+    private property <length> area-width: self.width;
+    private property <length> area-height: self.height;
+
+    // One of the main-menu entries, or one of the submenu entries, was activated.
+    callback activate(int);
+    callback activate-sub(int);
+
+    // Closes the menu on any click outside the panels; the panels come later, so they
+    // stay above it.
+    TouchArea { clicked => { MenuState.close-menu(); } }
+
+    menu-panel := PopupMenuPanel {
+        visible: MenuState.open;
+        menu-opacity: menu-opacity;
+        // Never taller than the window; the panel then scrolls (mouse wheel or drag).
+        max-height: max(120px, area-height - 16px);
+        x: min(MenuState.x, max(8px, area-width - self.width - 8px));
+        y: min(MenuState.y, max(8px, area-height - self.height - 8px));
+
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Open");
+            active: MenuState.active == 0;
+            enabled: MenuState.slot-enabled(0);
+            hovered-at(h, x, y) => { MenuState.hover-main(0, h); }
+            focused-at(y, h) => { focused-main(0, y, h); }
+            clicked => { MenuState.active = 0; activate(0); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Show in folder");
+            active: MenuState.active == 1;
+            enabled: MenuState.slot-enabled(1);
+            hovered-at(h, x, y) => { MenuState.hover-main(1, h); }
+            focused-at(y, h) => { focused-main(1, y, h); }
+            clicked => { MenuState.active = 1; activate(1); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Copy file path");
+            active: MenuState.active == 2;
+            enabled: MenuState.slot-enabled(2);
+            hovered-at(h, x, y) => { MenuState.hover-main(2, h); }
+            focused-at(y, h) => { focused-main(2, y, h); }
+            clicked => { MenuState.active = 2; activate(2); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Extract here");
+            active: MenuState.active == 3;
+            enabled: MenuState.slot-enabled(3);
+            hovered-at(h, x, y) => { MenuState.hover-main(3, h); }
+            focused-at(y, h) => { focused-main(3, y, h); }
+            clicked => { MenuState.active = 3; activate(3); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Convert or make smaller…");
+            active: MenuState.active == 4;
+            enabled: MenuState.slot-enabled(4);
+            hovered-at(h, x, y) => { MenuState.hover-main(4, h); }
+            focused-at(y, h) => { focused-main(4, y, h); }
+            clicked => { MenuState.active = 4; activate(4); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuSeparator {}
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Resume");
+            active: MenuState.active == 5;
+            enabled: MenuState.slot-enabled(5);
+            hovered-at(h, x, y) => { MenuState.hover-main(5, h); }
+            focused-at(y, h) => { focused-main(5, y, h); }
+            clicked => { MenuState.active = 5; activate(5); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Pause");
+            active: MenuState.active == 6;
+            enabled: MenuState.slot-enabled(6);
+            hovered-at(h, x, y) => { MenuState.hover-main(6, h); }
+            focused-at(y, h) => { focused-main(6, y, h); }
+            clicked => { MenuState.active = 6; activate(6); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Download again");
+            active: MenuState.active == 7;
+            enabled: MenuState.slot-enabled(7);
+            hovered-at(h, x, y) => { MenuState.hover-main(7, h); }
+            focused-at(y, h) => { focused-main(7, y, h); }
+            clicked => { MenuState.active = 7; activate(7); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Refresh download address…");
+            active: MenuState.active == 8;
+            enabled: MenuState.slot-enabled(8);
+            hovered-at(h, x, y) => { MenuState.hover-main(8, h); }
+            focused-at(y, h) => { focused-main(8, y, h); }
+            clicked => { MenuState.active = 8; activate(8); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Speed limit…");
+            active: MenuState.active == 9;
+            enabled: MenuState.slot-enabled(9);
+            hovered-at(h, x, y) => { MenuState.hover-main(9, h); }
+            focused-at(y, h) => { focused-main(9, y, h); }
+            clicked => { MenuState.active = 9; activate(9); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuSeparator {}
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Move to folder…");
+            active: MenuState.active == 10;
+            enabled: MenuState.slot-enabled(10);
+            hovered-at(h, x, y) => { MenuState.hover-main(10, h); }
+            focused-at(y, h) => { focused-main(10, y, h); }
+            clicked => { MenuState.active = 10; activate(10); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Move to category");
+            submenu: true;
+            active: MenuState.active == 11;
+            enabled: MenuState.slot-enabled(11);
+            hovered-at(h, x, y) => {
+                MenuState.anchor-y = y;
+                MenuState.hover = h ? 1 : 0;
+                MenuState.hover-main(11, h);
+            }
+            focused-at(y, h) => { focused-main(11, y, h); }
+            clicked => { MenuState.active = 11; activate(11); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Move to queue");
+            submenu: true;
+            active: MenuState.active == 12;
+            enabled: MenuState.slot-enabled(12);
+            hovered-at(h, x, y) => {
+                MenuState.anchor-y = y;
+                MenuState.hover = h ? 2 : 0;
+                MenuState.hover-main(12, h);
+            }
+            focused-at(y, h) => { focused-main(12, y, h); }
+            clicked => { MenuState.active = 12; activate(12); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Move up in queue");
+            active: MenuState.active == 13;
+            enabled: MenuState.slot-enabled(13);
+            hovered-at(h, x, y) => { MenuState.hover-main(13, h); }
+            focused-at(y, h) => { focused-main(13, y, h); }
+            clicked => { MenuState.active = 13; activate(13); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Move down in queue");
+            active: MenuState.active == 14;
+            enabled: MenuState.slot-enabled(14);
+            hovered-at(h, x, y) => { MenuState.hover-main(14, h); }
+            focused-at(y, h) => { focused-main(14, y, h); }
+            clicked => { MenuState.active = 14; activate(14); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuSeparator {}
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Copy link");
+            active: MenuState.active == 15;
+            enabled: MenuState.slot-enabled(15);
+            hovered-at(h, x, y) => { MenuState.hover-main(15, h); }
+            focused-at(y, h) => { focused-main(15, y, h); }
+            clicked => { MenuState.active = 15; activate(15); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Details");
+            active: MenuState.active == 16;
+            enabled: MenuState.slot-enabled(16);
+            hovered-at(h, x, y) => { MenuState.hover-main(16, h); }
+            focused-at(y, h) => { focused-main(16, y, h); }
+            clicked => { MenuState.active = 16; activate(16); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: MenuState.pinned ? @tr("Stop keeping in list") : @tr("Keep in list");
+            active: MenuState.active == 17;
+            enabled: MenuState.slot-enabled(17);
+            hovered-at(h, x, y) => { MenuState.hover-main(17, h); }
+            focused-at(y, h) => { focused-main(17, y, h); }
+            clicked => { MenuState.active = 17; activate(17); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Properties…");
+            active: MenuState.active == 18;
+            enabled: MenuState.slot-enabled(18);
+            hovered-at(h, x, y) => { MenuState.hover-main(18, h); }
+            focused-at(y, h) => { focused-main(18, y, h); }
+            clicked => { MenuState.active = 18; activate(18); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuSeparator {}
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Delete");
+            active: MenuState.active == 19;
+            enabled: MenuState.slot-enabled(19);
+            hovered-at(h, x, y) => { MenuState.hover-main(19, h); }
+            focused-at(y, h) => { focused-main(19, y, h); }
+            clicked => { MenuState.active = 19; activate(19); }
+        }
+        if MenuState.kind == 0 && !MenuState.trashed: PopupMenuItem {
+            label: @tr("Delete with files…");
+            active: MenuState.active == 20;
+            enabled: MenuState.slot-enabled(20);
+            hovered-at(h, x, y) => { MenuState.hover-main(20, h); }
+            focused-at(y, h) => { focused-main(20, y, h); }
+            clicked => { MenuState.active = 20; activate(20); }
+        }
+
+        if MenuState.kind == 0 && MenuState.trashed: PopupMenuItem {
+            label: @tr("Restore");
+            active: MenuState.active == 0;
+            enabled: MenuState.slot-enabled(0);
+            hovered-at(h, x, y) => { MenuState.hover-main(0, h); }
+            focused-at(y, h) => { focused-main(0, y, h); }
+            clicked => { MenuState.active = 0; activate(0); }
+        }
+        if MenuState.kind == 0 && MenuState.trashed: PopupMenuSeparator {}
+        if MenuState.kind == 0 && MenuState.trashed: PopupMenuItem {
+            label: @tr("Delete permanently…");
+            active: MenuState.active == 1;
+            enabled: MenuState.slot-enabled(1);
+            hovered-at(h, x, y) => { MenuState.hover-main(1, h); }
+            focused-at(y, h) => { focused-main(1, y, h); }
+            clicked => { MenuState.active = 1; activate(1); }
+        }
+
+        if MenuState.kind == 1: PopupMenuItem {
+            label: @tr("Edit category…");
+            active: MenuState.active == 0;
+            enabled: MenuState.slot-enabled(0);
+            hovered-at(h, x, y) => { MenuState.hover-main(0, h); }
+            focused-at(y, h) => { focused-main(0, y, h); }
+            clicked => { MenuState.active = 0; activate(0); }
+        }
+        if MenuState.kind == 1: PopupMenuItem {
+            label: @tr("Open folder");
+            active: MenuState.active == 1;
+            enabled: MenuState.slot-enabled(1);
+            hovered-at(h, x, y) => { MenuState.hover-main(1, h); }
+            focused-at(y, h) => { focused-main(1, y, h); }
+            clicked => { MenuState.active = 1; activate(1); }
+        }
+        if MenuState.kind == 1: PopupMenuSeparator {}
+        if MenuState.kind == 1: PopupMenuItem {
+            label: @tr("Delete category");
+            active: MenuState.active == 2;
+            enabled: MenuState.slot-enabled(2);
+            hovered-at(h, x, y) => { MenuState.hover-main(2, h); }
+            focused-at(y, h) => { focused-main(2, y, h); }
+            clicked => { MenuState.active = 2; activate(2); }
+        }
+
+        if MenuState.kind == 2: PopupMenuItem {
+            label: MenuState.running ? @tr("Stop queue") : @tr("Start queue");
+            active: MenuState.active == 0;
+            enabled: MenuState.slot-enabled(0);
+            hovered-at(h, x, y) => { MenuState.hover-main(0, h); }
+            focused-at(y, h) => { focused-main(0, y, h); }
+            clicked => { MenuState.active = 0; activate(0); }
+        }
+        if MenuState.kind == 2: PopupMenuItem {
+            label: @tr("Manage queues…");
+            active: MenuState.active == 1;
+            enabled: MenuState.slot-enabled(1);
+            hovered-at(h, x, y) => { MenuState.hover-main(1, h); }
+            focused-at(y, h) => { focused-main(1, y, h); }
+            clicked => { MenuState.active = 1; activate(1); }
+        }
+        if MenuState.kind == 2: PopupMenuSeparator {}
+        if MenuState.kind == 2: PopupMenuItem {
+            label: @tr("Delete queue");
+            active: MenuState.active == 2;
+            enabled: MenuState.slot-enabled(2);
+            hovered-at(h, x, y) => { MenuState.hover-main(2, h); }
+            focused-at(y, h) => { focused-main(2, y, h); }
+            clicked => { MenuState.active = 2; activate(2); }
+        }
+    }
+    submenu-categories := PopupMenuPanel {
+        visible: MenuState.open && MenuState.sub == 1;
+        panel-min-width: 190px;
+        menu-opacity: menu-opacity;
+        // Never taller than the window; the panel then scrolls (mouse wheel or drag).
+        max-height: max(120px, area-height - 16px);
+        // Right of the panel when there is room, otherwise to its left.
+        x: menu-panel.x + menu-panel.width + 2px + self.width <= area-width - 8px
+            ? menu-panel.x + menu-panel.width + 2px
+            : max(8px, menu-panel.x - self.width - 2px);
+        y: min(MenuState.anchor-y, max(8px, area-height - self.height - 8px));
+        for c[i] in MenuState.categories: PopupMenuItem {
+            label: c.label;
+            active: MenuState.sub-active == i;
+            hovered-at(h, x, y) => {
+                submenu-categories.item-hover-count = max(0,
+                    submenu-categories.item-hover-count + (h ? 1 : -1));
+                MenuState.hover-sub(i, true, h);
+            }
+            focused-at(y, h) => { submenu-categories.scroll-to(y, h); }
+            clicked => { MenuState.sub-active = i; activate-sub(i); }
+        }
+    }
+    submenu-queues := PopupMenuPanel {
+        visible: MenuState.open && MenuState.sub == 2;
+        panel-min-width: 190px;
+        menu-opacity: menu-opacity;
+        // Never taller than the window; the panel then scrolls (mouse wheel or drag).
+        max-height: max(120px, area-height - 16px);
+        // Right of the panel when there is room, otherwise to its left.
+        x: menu-panel.x + menu-panel.width + 2px + self.width <= area-width - 8px
+            ? menu-panel.x + menu-panel.width + 2px
+            : max(8px, menu-panel.x - self.width - 2px);
+        y: min(MenuState.anchor-y, max(8px, area-height - self.height - 8px));
+        for q[i] in MenuState.queues: PopupMenuItem {
+            label: q.label;
+            active: MenuState.sub-active == i;
+            hovered-at(h, x, y) => {
+                submenu-queues.item-hover-count = max(0,
+                    submenu-queues.item-hover-count + (h ? 1 : -1));
+                MenuState.hover-sub(i, true, h);
+            }
+            focused-at(y, h) => { submenu-queues.scroll-to(y, h); }
+            clicked => { MenuState.sub-active = i; activate-sub(i); }
+        }
+        PopupMenuSeparator {}
+        PopupMenuItem {
+            label: @tr("Remove from queue");
+            active: MenuState.sub-active == MenuState.queues.length;
+            enabled: MenuState.in-queue;
+            hovered-at(h, x, y) => {
+                submenu-queues.item-hover-count = max(0,
+                    submenu-queues.item-hover-count + (h ? 1 : -1));
+                MenuState.hover-sub(MenuState.queues.length, MenuState.in-queue, h);
+            }
+            focused-at(y, h) => { submenu-queues.scroll-to(y, h); }
+            clicked => { MenuState.sub-active = MenuState.queues.length; activate-sub(MenuState.queues.length); }
+        }
+    }
+
+    // Hovering a submenu entry opens its submenu after a short pause, as system menus do.
+    menu-open-sub := Timer {
+        interval: 200ms;
+        running: MenuState.open && MenuState.hover != 0 && MenuState.sub != MenuState.hover;
+        triggered => { MenuState.open-submenu(MenuState.hover, false); }
+    }
+    // Moving off the entry (and out of the submenu) closes the submenu again. The delay covers
+    // the gap between the two panels.
+    menu-close-sub := Timer {
+        interval: 350ms;
+        running: MenuState.open && MenuState.sub != 0 && MenuState.hover == 0
+            && MenuState.sub-active < 0
+            && !submenu-categories.panel-hover && !submenu-queues.panel-hover;
+        triggered => { MenuState.close-submenu(); }
+    }
+    public function focused-main(slot: int, y: length, item-height: length) {
+        menu-panel.scroll-to(y, item-height);
+        if (slot == 11 || slot == 12) {
+            // Read the anchor after scrolling, so it matches the item's final window position.
+            MenuState.anchor-y = menu-panel.item-window-y(y);
+        }
+    }
+
+    // `changed` only works on properties of this element, so the submenu index is mirrored
+    // here: the counters belong to these panels and must not survive a submenu switch.
+    in property <int> sub: MenuState.sub;
+    changed sub => {
+        submenu-categories.item-hover-count = 0;
+        submenu-queues.item-hover-count = 0;
+    }
+}
